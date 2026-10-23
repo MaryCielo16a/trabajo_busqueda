@@ -4770,7 +4770,7 @@ ${perfilProfesional ? `<div class="cv-summary">${perfilProfesional}</div>` : ''}
 
 <div class="cv-section">
     <div class="cv-section-title">Idiomas</div>
-    ${cvd.languages.map(l => `<div class="cv-languages">${l}</div>`).join('')}
+    ${cvd.languages.filter(l => !/espa[ñn]ol|spanish|nativ/i.test(l)).map(l => `<div class="cv-languages">${l}</div>`).join('')}
 </div>
 
 ` + '<script>' + `
