@@ -1386,7 +1386,7 @@ Reglas:
 - Usa los NOMBRES EXACTOS del perfil del candidato para incluir/excluir (copia el titulo tal cual)
 - Incluye TODA experiencia que tenga alguna relacion con el puesto, aunque sea indirecta
 - Excluye experiencia claramente irrelevante (ej: voluntariado de animales para puesto de programacion)
-- El perfil_profesional debe estar en PRIMERA PERSONA y con tono adecuado para una ESTUDIANTE UNIVERSITARIA que busca practicas o posiciones junior. NO escribir como profesional senior. Usar un tono formal pero humilde, por ejemplo: "Estudiante de ultimo ciclo de Ingenieria de Sistemas con enfoque en [area]. Durante mis practicas en [empresa], contribui a [logro]. Busco aplicar mis conocimientos en [area del puesto]." NUNCA usar tercera persona (NO "ha diseñado", NO "cuenta con"). Puede mencionar logros cuantificables pero sin sonar pretencioso
+- El perfil_profesional debe ser EXACTAMENTE 2 lineas que respondan: Quien eres? Que dominas? Que valor generas? Usa esta estructura: [Rol o Especialidad] + [Stack tecnico / Herramientas clave] + [Enfoque de negocio o valor que aportas]. Ejemplo: "Estudiante de Ingenieria de Sistemas especializada en Data Intelligence y automatizacion de procesos. Manejo de Power BI, Salesforce, SQL y Power Automate orientado a optimizar KPIs comerciales y reducir tiempos operativos." NUNCA usar tercera persona. NO usar frases como "Busco aplicar" ni "Soy una practicante". Ir directo al valor con sustantivos de accion
 - El titulo_sugerido debe coincidir con el nombre del puesto al que postula
 - Maximo 3 items en alineamiento, estructura y mejoras
 - Responde SOLO con el JSON, sin markdown ni explicaciones"""
@@ -1564,9 +1564,9 @@ Recibes:
 Tu trabajo es MEJORAR el CV aplicando las sugerencias. Puedes:
 - Reescribir descripciones de roles/logros para incluir keywords relevantes del puesto
 - Mejorar el titulo profesional para que coincida mejor con la oferta
-- Reescribir el perfil profesional en PRIMERA PERSONA con tono de ESTUDIANTE UNIVERSITARIA buscando practicas/posiciones junior (formal pero humilde, no como profesional senior). NUNCA tercera persona.
-- Cuantificar logros cuando el contexto lo permita, sin sonar pretencioso
-- Usar verbos de accion y lenguaje profesional pero acorde al nivel de experiencia de una practicante
+- Reescribir el perfil profesional en 2 lineas con estructura: [Rol/Especialidad] + [Stack tecnico/Herramientas] + [Valor que aporta]. NUNCA tercera persona. Usar sustantivos de accion, no frases como "Busco aplicar" ni "Soy una practicante".
+- Cuantificar logros cuando el contexto lo permita
+- Usar verbos de accion y lenguaje profesional orientado a resultados
 
 NO puedes:
 - Inventar experiencia, empresas o logros que no existen en el CV original
