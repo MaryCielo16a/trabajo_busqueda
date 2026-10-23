@@ -4726,7 +4726,7 @@ ${perfilProfesional ? `<div class="cv-summary">${perfilProfesional}</div>` : ''}
     ${sortedCerts.map(c => `
     <div class="cv-entry">
         <div class="cv-entry-header">
-            <span class="cv-entry-title" style="font-weight:normal">${c.name}${c.tags.some(t => relevantTags.has(t)) ? '<span class="cv-badge">Relevante</span>' : ''}</span>
+            <span class="cv-entry-title" style="font-weight:normal">${c.name}</span>
             <span class="cv-entry-date">${c.date}</span>
         </div>
     </div>`).join('')}
@@ -4737,7 +4737,7 @@ ${perfilProfesional ? `<div class="cv-summary">${perfilProfesional}</div>` : ''}
     ${sortedExp.map(e => `
     <div class="cv-entry">
         <div class="cv-entry-header">
-            <span class="cv-entry-title">${e.title}${(e.tags||[]).some(t => relevantTags.has(t)) ? '<span class="cv-badge">Relevante</span>' : ''}</span>
+            <span class="cv-entry-title">${e.title}</span>
             <span class="cv-entry-date">${e.date}</span>
         </div>
         <div class="cv-entry-company">${e.company} - ${e.location}</div>
@@ -4750,7 +4750,7 @@ ${perfilProfesional ? `<div class="cv-summary">${perfilProfesional}</div>` : ''}
     ${sortedExtra.map(e => `
     <div class="cv-entry">
         <div class="cv-entry-header">
-            <span class="cv-entry-title">${e.title}${(e.tags||[]).some(t => relevantTags.has(t)) ? '<span class="cv-badge">Relevante</span>' : ''}</span>
+            <span class="cv-entry-title">${e.title}</span>
             <span class="cv-entry-date">${e.date}</span>
         </div>
         ${e.company ? `<div class="cv-entry-company">${e.company} - ${e.location}</div>` : `<div class="cv-entry-company">${e.location}</div>`}

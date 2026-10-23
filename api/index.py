@@ -1386,7 +1386,7 @@ Reglas:
 - Usa los NOMBRES EXACTOS del perfil del candidato para incluir/excluir (copia el titulo tal cual)
 - Incluye TODA experiencia que tenga alguna relacion con el puesto, aunque sea indirecta
 - Excluye experiencia claramente irrelevante (ej: voluntariado de animales para puesto de programacion)
-- El perfil_profesional debe mencionar logros cuantificables si los hay
+- El perfil_profesional debe estar en PRIMERA PERSONA (ej: "Ingeniera de Sistemas con experiencia en..., he diseñado dashboards...") NUNCA en tercera persona (NO "ha diseñado", NO "cuenta con"). Debe mencionar logros cuantificables si los hay
 - El titulo_sugerido debe coincidir con el nombre del puesto al que postula
 - Maximo 3 items en alineamiento, estructura y mejoras
 - Responde SOLO con el JSON, sin markdown ni explicaciones"""
@@ -1564,7 +1564,7 @@ Recibes:
 Tu trabajo es MEJORAR el CV aplicando las sugerencias. Puedes:
 - Reescribir descripciones de roles/logros para incluir keywords relevantes del puesto
 - Mejorar el titulo profesional para que coincida mejor con la oferta
-- Reescribir el perfil profesional para destacar experiencia relevante
+- Reescribir el perfil profesional en PRIMERA PERSONA para destacar experiencia relevante (ej: "he diseñado", "cuento con", NUNCA "ha diseñado", "cuenta con")
 - Cuantificar logros cuando el contexto lo permita
 - Usar verbos de accion y lenguaje profesional
 
