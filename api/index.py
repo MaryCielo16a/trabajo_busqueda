@@ -962,7 +962,16 @@ class handler(BaseHTTPRequestHandler):
                 hdrs = dict(HEADERS)
                 if "bumeran" in parsed_target.hostname:
                     hdrs["x-site-id"] = "BMPE"
-                resp = requests.get(target_url, headers=hdrs, timeout=15)
+                    hdrs["Accept"] = "application/json, text/plain, */*"
+                resp = None
+                if cloudscraper and parsed_target.hostname in ("www.bumeran.com.pe", "pe.indeed.com"):
+                    try:
+                        scraper = cloudscraper.create_scraper()
+                        resp = scraper.get(target_url, headers=hdrs, timeout=15)
+                    except Exception:
+                        pass
+                if resp is None:
+                    resp = requests.get(target_url, headers=hdrs, timeout=15)
                 self.send_response(resp.status_code)
                 ct = resp.headers.get("Content-Type", "text/html")
                 self.send_header("Content-Type", ct)

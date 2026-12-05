@@ -2756,20 +2756,37 @@
             const seen = new Set();
             for (const kw of keywords) {
                 try {
-                    const url = `https://www.bumeran.com.pe/empleos-busqueda-${kw.trim().replace(/\s+/g, '-')}.html`;
-                    const resp = await fetch(proxyUrl(url));
-                    if (!resp.ok) continue;
-                    const html = await resp.text();
-                    const doc = new DOMParser().parseFromString(html, 'text/html');
-                    doc.querySelectorAll('a[href*="/empleos/"]').forEach(a => {
-                        let href = a.getAttribute('href') || '';
-                        const title = a.textContent.trim();
-                        if (!title || title.length < 5 || href.endsWith('empleos/')) return;
-                        if (!href.startsWith('http')) href = 'https://www.bumeran.com.pe' + href;
-                        if (seen.has(href)) return;
+                    const apiUrl = `https://www.bumeran.com.pe/api/avisos/searchV2?pageSize=20&offset=0&q=${encodeURIComponent(kw.trim())}`;
+                    const resp = await fetch(proxyUrl(apiUrl));
+                    if (!resp.ok) {
+                        const htmlUrl = `https://www.bumeran.com.pe/empleos-busqueda-${kw.trim().replace(/\s+/g, '-')}.html`;
+                        const resp2 = await fetch(proxyUrl(htmlUrl));
+                        if (!resp2.ok) continue;
+                        const html = await resp2.text();
+                        const doc = new DOMParser().parseFromString(html, 'text/html');
+                        doc.querySelectorAll('a[href*="/empleos/"]').forEach(a => {
+                            let href = a.getAttribute('href') || '';
+                            const title = a.textContent.trim();
+                            if (!title || title.length < 5 || href.endsWith('empleos/')) return;
+                            if (!href.startsWith('http')) href = 'https://www.bumeran.com.pe' + href;
+                            if (seen.has(href)) return;
+                            seen.add(href);
+                            jobs.push({ id: md5Hash(href), title, company: 'Empresa', location: 'Peru', salary: '', url: href, source: 'bumeran', is_remote: checkRemote(title), category: classifyJob(title) });
+                        });
+                        continue;
+                    }
+                    const data = await resp.json();
+                    for (const aviso of (data.content || [])) {
+                        const title = aviso.titulo || '';
+                        if (!title || title.length < 3) continue;
+                        const href = `https://www.bumeran.com.pe/empleos/${aviso.idAviso || ''}`;
+                        if (seen.has(href)) continue;
                         seen.add(href);
-                        jobs.push({ id: md5Hash(href), title, company: 'Empresa', location: 'Peru', salary: '', url: href, source: 'bumeran', is_remote: checkRemote(title), category: classifyJob(title) });
-                    });
+                        const company = aviso.empresa || aviso.nombreEmpresa || 'Empresa';
+                        const loc = aviso.localizacion || aviso.ubicacion || 'Peru';
+                        const salary = aviso.salario || '';
+                        jobs.push({ id: md5Hash(href), title, company, location: loc, salary, url: href, source: 'bumeran', is_remote: checkRemote(title + ' ' + loc), category: classifyJob(title) });
+                    }
                 } catch(e) { console.log('Bumeran error:', e.message); }
             }
             return jobs;
