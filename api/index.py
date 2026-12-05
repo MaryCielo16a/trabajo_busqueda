@@ -863,13 +863,36 @@ class handler(BaseHTTPRequestHandler):
         elif path == "/api/debug-scrape":
             import traceback
             results = {"cloudscraper_available": cloudscraper is not None}
-            keywords = ["analista de datos"]
-            for name, fn in [("bumeran", scrape_bumeran), ("indeed", scrape_indeed), ("empleosperu", scrape_empleosperu)]:
-                try:
-                    jobs = fn(keywords, pages=1)
-                    results[name] = {"count": len(jobs), "sample": jobs[0]["title"] if jobs else None}
-                except Exception as e:
-                    results[name] = {"error": str(e), "traceback": traceback.format_exc()}
+            # Test Bumeran API
+            try:
+                scraper = cloudscraper.create_scraper() if cloudscraper else requests.Session()
+                scraper.headers.update(HEADERS)
+                resp = scraper.post(
+                    f"{BUMERAN_BASE_URL}/api/avisos/searchV2?pageSize=5&page=0&sort=RELEVANTES",
+                    headers={"Content-Type": "application/json", "x-site-id": "BMPE"},
+                    json={"query": "analista"},
+                    timeout=15,
+                )
+                results["bumeran"] = {"status": resp.status_code, "body_preview": resp.text[:300]}
+            except Exception as e:
+                results["bumeran"] = {"error": str(e)}
+            # Test Indeed
+            try:
+                scraper2 = cloudscraper.create_scraper() if cloudscraper else requests.Session()
+                scraper2.headers.update(HEADERS)
+                resp2 = scraper2.get(f"{INDEED_BASE_URL}/jobs?q=analista&l=Peru&start=0", timeout=15)
+                has_cards = "job_seen_beacon" in resp2.text or "cardOutline" in resp2.text or "tapItem" in resp2.text
+                results["indeed"] = {"status": resp2.status_code, "has_job_cards": has_cards, "body_len": len(resp2.text), "body_preview": resp2.text[:300]}
+            except Exception as e:
+                results["indeed"] = {"error": str(e)}
+            # Test Empleos Peru API
+            try:
+                resp3 = requests.get(f"{EMPLEOSPERU_BASE_URL}/api/jobs?limit=5&offset=0", headers={**HEADERS, "Accept": "application/json"}, timeout=10)
+                results["empleosperu_all"] = {"status": resp3.status_code, "body_preview": resp3.text[:300]}
+                resp4 = requests.get(f"{EMPLEOSPERU_BASE_URL}/api/jobs?limit=5&positionTitle=analista&offset=0", headers={**HEADERS, "Accept": "application/json"}, timeout=10)
+                results["empleosperu_search"] = {"status": resp4.status_code, "body_preview": resp4.text[:300]}
+            except Exception as e:
+                results["empleosperu"] = {"error": str(e)}
             self._json_response(200, results)
 
         elif path == "/api/user/profile":
