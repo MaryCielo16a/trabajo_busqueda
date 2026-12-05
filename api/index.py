@@ -946,6 +946,32 @@ class handler(BaseHTTPRequestHandler):
             except Exception as e:
                 self._json_response(500, {"success": False, "error": str(e)})
 
+        elif path == "/api/proxy":
+            target_url = params.get("url", [""])[0]
+            allowed_domains = [
+                "www.bumeran.com.pe",
+                "pe.indeed.com",
+                "mtpe-candidatos.empleosperu.gob.pe",
+            ]
+            try:
+                from urllib.parse import urlparse as _up
+                parsed_target = _up(target_url)
+                if parsed_target.hostname not in allowed_domains:
+                    self._json_response(403, {"error": "Domain not allowed"})
+                    return
+                hdrs = dict(HEADERS)
+                if "bumeran" in parsed_target.hostname:
+                    hdrs["x-site-id"] = "BMPE"
+                resp = requests.get(target_url, headers=hdrs, timeout=15)
+                self.send_response(resp.status_code)
+                ct = resp.headers.get("Content-Type", "text/html")
+                self.send_header("Content-Type", ct)
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                self.wfile.write(resp.content)
+            except Exception as e:
+                self._json_response(502, {"error": str(e)})
+
         else:
             self._json_response(404, {"success": False, "error": "Not found", "path": path})
 

@@ -2717,7 +2717,7 @@
             document.getElementById('statEmpleosperu').textContent = bySrc.empleosperu || 0;
         }
 
-        const CORS_PROXY = 'https://corsproxy.io/?';
+        function proxyUrl(url) { return '/api/proxy?url=' + encodeURIComponent(url); }
 
         function md5Hash(str) {
             let hash = 0;
@@ -2757,7 +2757,7 @@
             for (const kw of keywords) {
                 try {
                     const url = `https://www.bumeran.com.pe/empleos-busqueda-${kw.trim().replace(/\s+/g, '-')}.html`;
-                    const resp = await fetch(CORS_PROXY + encodeURIComponent(url));
+                    const resp = await fetch(proxyUrl(url));
                     if (!resp.ok) continue;
                     const html = await resp.text();
                     const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -2780,7 +2780,7 @@
             for (const kw of keywords) {
                 try {
                     const url = `https://pe.indeed.com/jobs?q=${encodeURIComponent(kw.trim())}&l=Peru`;
-                    const resp = await fetch(CORS_PROXY + encodeURIComponent(url));
+                    const resp = await fetch(proxyUrl(url));
                     if (!resp.ok) continue;
                     const html = await resp.text();
                     const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -2809,7 +2809,7 @@
             const seen = new Set();
             const BASE = 'https://mtpe-candidatos.empleosperu.gob.pe';
             try {
-                const resp = await fetch(CORS_PROXY + encodeURIComponent(BASE + '/api/jobs?limit=50&offset=0'));
+                const resp = await fetch(proxyUrl(BASE + '/api/jobs?limit=50&offset=0'));
                 if (!resp.ok) return jobs;
                 const data = await resp.json();
                 const kwLower = keywords.map(k => k.trim().toLowerCase().split(/\s+/)).flat();
