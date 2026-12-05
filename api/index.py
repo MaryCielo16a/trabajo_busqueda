@@ -27,9 +27,7 @@ COMPUTRABAJO_BASE_URL = "https://www.computrabajo.com.pe"
 BUMERAN_BASE_URL = "https://www.bumeran.com.pe"
 INDEED_BASE_URL = "https://pe.indeed.com"
 LINKEDIN_BASE_URL = "https://www.linkedin.com"
-EMPLEOSPERU_BASE_URL = "https://www.empleosperu.gob.pe"
-OPCIONEMPLEO_BASE_URL = "https://www.opcionempleo.pe"
-JOBSFIRST_BASE_URL = "https://www.jobsfirst.pe"
+EMPLEOSPERU_BASE_URL = "https://mtpe-candidatos.empleosperu.gob.pe"
 
 CATEGORIES = {
     "frontend": ["frontend", "front-end", "front end", "react", "vue", "angular", "html", "css", "ui", "ux", "maquetador", "web developer"],
@@ -152,10 +150,9 @@ def get_stats():
     remote = conn.execute("SELECT COUNT(*) FROM jobs WHERE is_remote = 1").fetchone()[0]
 
     by_source = {}
-    for source in ["computrabajo", "bumeran", "indeed", "linkedin", "empleosperu", "opcionempleo", "jobsfirst"]:
+    for source in ["computrabajo", "bumeran", "indeed", "linkedin", "empleosperu"]:
         count = conn.execute("SELECT COUNT(*) FROM jobs WHERE source = ?", (source,)).fetchone()[0]
-        if count > 0:
-            by_source[source] = count
+        by_source[source] = count
 
     conn.close()
     return {"total_jobs": total, "remote_jobs": remote, "by_source": by_source}
@@ -452,69 +449,97 @@ def scrape_computrabajo(keywords, pages=1):
 
 def scrape_bumeran(keywords, pages=1):
     jobs = []
-    session = requests.Session()
-    session.headers.update(HEADERS)
+    seen_ids = set()
 
     for keyword in keywords:
         kw = keyword.strip()
         if not kw:
             continue
-        for page in range(1, pages + 1):
-            urls = [
-                f"{BUMERAN_BASE_URL}/empleos-busqueda-{kw.replace(' ', '-')}.html",
-                f"{BUMERAN_BASE_URL}/empleos-buscar-{kw.replace(' ', '-')}-pagina-{page}.html",
-            ]
-            for url in urls:
-                try:
-                    resp = session.get(url, timeout=6)
-                    if resp.status_code != 200:
-                        continue
-                    soup = BeautifulSoup(resp.content, "html.parser")
 
-                    for sel in [
-                        ("div", {"class": "aviso"}),
-                        ("div", {"class": "listing-offer"}),
-                        ("article", {}),
-                    ]:
-                        elems = soup.find_all(sel[0], sel[1]) if sel[1] else soup.find_all(sel[0])
-                        if not elems:
+        # Try JSON API first
+        for page in range(0, pages):
+            try:
+                api_url = f"{BUMERAN_BASE_URL}/api/avisos/searchV2?pageSize=20&page={page}&sort=RELEVANTES"
+                resp = requests.post(
+                    api_url,
+                    headers={
+                        "Content-Type": "application/json",
+                        "x-site-id": "BMPE",
+                        **HEADERS,
+                    },
+                    json={"query": kw},
+                    timeout=10,
+                )
+                if resp.status_code != 200:
+                    continue
+                data = resp.json()
+                for item in data.get("content", []):
+                    job_id = str(item.get("id", ""))
+                    if not job_id or job_id in seen_ids:
+                        continue
+                    seen_ids.add(job_id)
+
+                    title = item.get("titulo", "")
+                    company = item.get("empresa", "Empresa")
+                    location = item.get("localizacion", "Peru")
+                    modality = item.get("modalidadTrabajo", "")
+                    is_remote = modality.lower() in ["remoto", "híbrido", "hibrido"] or check_remote(title + " " + location)
+                    job_url = f"{BUMERAN_BASE_URL}/empleos/{job_id}.html"
+
+                    jobs.append({
+                        "id": hashlib.md5(job_url.encode()).hexdigest(),
+                        "title": title,
+                        "company": company,
+                        "location": location,
+                        "salary": "",
+                        "url": job_url,
+                        "source": "bumeran",
+                        "is_remote": is_remote,
+                        "category": classify_job(title),
+                    })
+            except Exception:
+                continue
+
+        # Fallback to HTML scraping if API returned nothing
+        if not jobs:
+            session = requests.Session()
+            session.headers.update(HEADERS)
+            for page in range(1, pages + 1):
+                for url in [
+                    f"{BUMERAN_BASE_URL}/empleos-busqueda-{kw.replace(' ', '-')}.html",
+                    f"{BUMERAN_BASE_URL}/empleos-buscar-{kw.replace(' ', '-')}-pagina-{page}.html",
+                ]:
+                    try:
+                        resp = session.get(url, timeout=10)
+                        if resp.status_code != 200:
                             continue
-                        for el in elems:
-                            a = el.find("a")
-                            if not a:
+                        soup = BeautifulSoup(resp.content, "html.parser")
+                        for a in soup.find_all("a", href=True):
+                            href = a.get("href", "")
+                            if "/empleos/" not in href:
                                 continue
                             title = a.get_text(strip=True)
-                            href = a.get("href", "")
                             if not title or len(title) < 5:
                                 continue
                             if not href.startswith("http"):
                                 href = BUMERAN_BASE_URL + href
-
-                            company = "Empresa"
-                            for span in el.find_all("span"):
-                                t = span.get_text(strip=True)
-                                if t and len(t) > 2 and t.lower() not in ["ver", "más", "nueva"]:
-                                    company = t
-                                    break
-
-                            location = "Peru"
-                            is_remote = check_remote(title)
-
+                            if href in seen_ids:
+                                continue
+                            seen_ids.add(href)
                             jobs.append({
                                 "id": hashlib.md5(href.encode()).hexdigest(),
                                 "title": title,
-                                "company": company,
-                                "location": location,
+                                "company": "Empresa",
+                                "location": "Peru",
                                 "salary": "",
                                 "url": href,
                                 "source": "bumeran",
-                                "is_remote": is_remote,
+                                "is_remote": check_remote(title),
                                 "category": classify_job(title),
                             })
-                        if jobs:
-                            break
-                except Exception:
-                    continue
+                    except Exception:
+                        continue
+
     return jobs
 
 
@@ -522,6 +547,12 @@ def scrape_indeed(keywords, pages=1):
     jobs = []
     session = requests.Session()
     session.headers.update(HEADERS)
+    session.headers["Accept"] = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+    session.headers["Accept-Language"] = "es-PE,es;q=0.9,en;q=0.8"
+    session.headers["Referer"] = "https://pe.indeed.com/"
+    session.headers["Sec-Fetch-Dest"] = "document"
+    session.headers["Sec-Fetch-Mode"] = "navigate"
+    session.headers["Sec-Fetch-Site"] = "same-origin"
 
     for keyword in keywords:
         kw = keyword.strip()
@@ -531,7 +562,7 @@ def scrape_indeed(keywords, pages=1):
             start = page * 10
             url = f"{INDEED_BASE_URL}/jobs?q={quote(kw)}&l=Peru&start={start}"
             try:
-                resp = session.get(url, timeout=6)
+                resp = session.get(url, timeout=10)
                 if resp.status_code != 200:
                     continue
                 soup = BeautifulSoup(resp.content, "html.parser")
@@ -543,9 +574,16 @@ def scrape_indeed(keywords, pages=1):
                     cards = soup.find_all("td", {"class": "resultContent"})
                 if not cards:
                     cards = soup.find_all("div", {"class": "slider_item"})
+                if not cards:
+                    cards = soup.find_all("div", {"class": "tapItem"})
+                if not cards:
+                    for a_tag in soup.find_all("a", {"class": "jcs-JobTitle"}):
+                        parent = a_tag.find_parent("div")
+                        if parent:
+                            cards.append(parent)
 
                 for card in cards:
-                    a = card.find("a")
+                    a = card.find("a", href=True)
                     if not a:
                         continue
                     title_el = card.find("h2") or card.find("span", {"title": True}) or a
@@ -557,13 +595,13 @@ def scrape_indeed(keywords, pages=1):
                     if not href.startswith("http"):
                         href = INDEED_BASE_URL + href
 
-                    company_el = card.find("span", {"class": "companyName"}) or card.find("span", {"data-testid": "company-name"})
+                    company_el = card.find("span", {"data-testid": "company-name"}) or card.find("span", {"class": "companyName"}) or card.find("span", {"class": "css-1h7lukg"})
                     company = company_el.get_text(strip=True) if company_el else "Empresa"
 
-                    location_el = card.find("div", {"class": "companyLocation"}) or card.find("div", {"data-testid": "text-location"})
+                    location_el = card.find("div", {"data-testid": "text-location"}) or card.find("div", {"class": "companyLocation"}) or card.find("div", {"class": "css-1restlb"})
                     location = location_el.get_text(strip=True) if location_el else "Peru"
 
-                    salary_el = card.find("div", {"class": "salary-snippet-container"}) or card.find("span", {"class": "estimated-salary"})
+                    salary_el = card.find("div", {"class": "salary-snippet-container"}) or card.find("div", {"data-testid": "attribute_snippet_testid"})
                     salary = salary_el.get_text(strip=True) if salary_el else ""
 
                     is_remote = check_remote(title + " " + location)
@@ -654,175 +692,93 @@ def scrape_empleosperu(keywords, pages=1):
         kw = keyword.strip()
         if not kw:
             continue
-        url = f"{EMPLEOSPERU_BASE_URL}/portal-empleos/buscar-empleo?keyword={quote(kw)}"
-        try:
-            resp = session.get(url, timeout=6)
-            if resp.status_code != 200:
-                continue
-            soup = BeautifulSoup(resp.content, "html.parser")
-
-            for sel in [
-                ("div", {"class": "card"}),
-                ("div", {"class": "job-item"}),
-                ("div", {"class": "resultado"}),
-                ("article", {}),
-            ]:
-                elems = soup.find_all(sel[0], sel[1]) if sel[1] else soup.find_all(sel[0])
-                if not elems:
+        urls_to_try = [
+            f"{EMPLEOSPERU_BASE_URL}/search-jobs?keyword={quote(kw)}",
+            f"{EMPLEOSPERU_BASE_URL}/search-jobs?q={quote(kw)}",
+        ]
+        for url in urls_to_try:
+            try:
+                resp = session.get(url, timeout=10)
+                if resp.status_code != 200:
                     continue
-                for el in elems:
-                    a = el.find("a")
-                    if not a:
-                        continue
-                    title = a.get_text(strip=True)
-                    href = a.get("href", "")
-                    if not title or len(title) < 5:
-                        continue
-                    if not href.startswith("http"):
-                        href = EMPLEOSPERU_BASE_URL + href
+                content_type = resp.headers.get("Content-Type", "")
 
-                    company = "Estado Peruano"
-                    for span in el.find_all(["span", "p", "div"]):
-                        t = span.get_text(strip=True)
-                        if t and len(t) > 3 and t != title and "empleo" not in t.lower():
-                            company = t
+                if "json" in content_type:
+                    data = resp.json()
+                    items = data if isinstance(data, list) else data.get("data", data.get("content", data.get("results", [])))
+                    if isinstance(items, list):
+                        for item in items:
+                            title = item.get("titulo", item.get("title", item.get("puesto", "")))
+                            company = item.get("empresa", item.get("company", item.get("razon_social", "Estado Peruano")))
+                            href = item.get("url", item.get("link", ""))
+                            if not title or len(title) < 5:
+                                continue
+                            if not href.startswith("http"):
+                                href = EMPLEOSPERU_BASE_URL + href
+                            location = item.get("ubicacion", item.get("location", item.get("departamento", "Peru")))
+                            is_remote = check_remote(title + " " + str(location))
+                            jobs.append({
+                                "id": hashlib.md5(href.encode()).hexdigest(),
+                                "title": title,
+                                "company": company,
+                                "location": location,
+                                "salary": item.get("salario", item.get("salary", "")),
+                                "url": href,
+                                "source": "empleosperu",
+                                "is_remote": is_remote,
+                                "category": classify_job(title),
+                            })
+                else:
+                    soup = BeautifulSoup(resp.content, "html.parser")
+                    for sel in [
+                        ("div", {"class": "card"}),
+                        ("div", {"class": "job-item"}),
+                        ("div", {"class": "resultado"}),
+                        ("article", {}),
+                        ("mat-card", {}),
+                        ("app-job-card", {}),
+                    ]:
+                        elems = soup.find_all(sel[0], sel[1]) if sel[1] else soup.find_all(sel[0])
+                        if not elems:
+                            continue
+                        for el in elems:
+                            a = el.find("a")
+                            if not a:
+                                continue
+                            title = a.get_text(strip=True)
+                            href = a.get("href", "")
+                            if not title or len(title) < 5:
+                                continue
+                            if not href.startswith("http"):
+                                href = EMPLEOSPERU_BASE_URL + href
+                            company = "Estado Peruano"
+                            for span in el.find_all(["span", "p", "div"]):
+                                t = span.get_text(strip=True)
+                                if t and len(t) > 3 and t != title and "empleo" not in t.lower():
+                                    company = t
+                                    break
+                            location = "Peru"
+                            is_remote = check_remote(title)
+                            jobs.append({
+                                "id": hashlib.md5(href.encode()).hexdigest(),
+                                "title": title,
+                                "company": company,
+                                "location": location,
+                                "salary": "",
+                                "url": href,
+                                "source": "empleosperu",
+                                "is_remote": is_remote,
+                                "category": classify_job(title),
+                            })
+                        if jobs:
                             break
-
-                    location = "Peru"
-                    is_remote = check_remote(title)
-
-                    jobs.append({
-                        "id": hashlib.md5(href.encode()).hexdigest(),
-                        "title": title,
-                        "company": company,
-                        "location": location,
-                        "salary": "",
-                        "url": href,
-                        "source": "empleosperu",
-                        "is_remote": is_remote,
-                        "category": classify_job(title),
-                    })
                 if jobs:
                     break
-        except Exception:
-            continue
-    return jobs
-
-
-def scrape_opcionempleo(keywords, pages=1):
-    jobs = []
-    session = requests.Session()
-    session.headers.update(HEADERS)
-
-    for keyword in keywords:
-        kw = keyword.strip()
-        if not kw:
-            continue
-        url = f"{OPCIONEMPLEO_BASE_URL}/buscar/empleos?s={quote(kw)}&l=Peru"
-        try:
-            resp = session.get(url, timeout=6)
-            if resp.status_code != 200:
+            except Exception:
                 continue
-            soup = BeautifulSoup(resp.content, "html.parser")
-
-            cards = soup.find_all("article")
-            if not cards:
-                cards = soup.find_all("div", {"class": "job"})
-            if not cards:
-                cards = soup.find_all("li", {"class": "job"})
-
-            for card in cards:
-                a = card.find("a")
-                if not a:
-                    continue
-                title = a.get_text(strip=True)
-                href = a.get("href", "")
-                if not title or len(title) < 5:
-                    continue
-                if not href.startswith("http"):
-                    href = OPCIONEMPLEO_BASE_URL + href
-
-                company_el = card.find("span", {"class": "company"}) or card.find("p")
-                company = company_el.get_text(strip=True) if company_el else "Empresa"
-
-                location_el = card.find("span", {"class": "location"})
-                location = location_el.get_text(strip=True) if location_el else "Peru"
-
-                is_remote = check_remote(title + " " + location)
-
-                jobs.append({
-                    "id": hashlib.md5(href.encode()).hexdigest(),
-                    "title": title,
-                    "company": company,
-                    "location": location,
-                    "salary": "",
-                    "url": href,
-                    "source": "opcionempleo",
-                    "is_remote": is_remote,
-                    "category": classify_job(title),
-                })
-        except Exception:
-            continue
     return jobs
 
 
-def scrape_jobsfirst(keywords, pages=1):
-    jobs = []
-    session = requests.Session()
-    session.headers.update(HEADERS)
-
-    for keyword in keywords:
-        kw = keyword.strip()
-        if not kw:
-            continue
-        url = f"{JOBSFIRST_BASE_URL}/search?q={quote(kw)}&l=Peru"
-        try:
-            resp = session.get(url, timeout=6)
-            if resp.status_code != 200:
-                continue
-            soup = BeautifulSoup(resp.content, "html.parser")
-
-            cards = soup.find_all("div", {"class": "job-card"})
-            if not cards:
-                cards = soup.find_all("article")
-            if not cards:
-                cards = soup.find_all("div", {"class": "result"})
-            if not cards:
-                cards = soup.find_all("li", {"class": "job"})
-
-            for card in cards:
-                a = card.find("a")
-                if not a:
-                    continue
-                title = a.get_text(strip=True)
-                href = a.get("href", "")
-                if not title or len(title) < 5:
-                    continue
-                if not href.startswith("http"):
-                    href = JOBSFIRST_BASE_URL + href
-
-                company_el = card.find("span", {"class": "company"}) or card.find("div", {"class": "company"}) or card.find("p")
-                company = company_el.get_text(strip=True) if company_el else "Empresa"
-
-                location_el = card.find("span", {"class": "location"}) or card.find("div", {"class": "location"})
-                location = location_el.get_text(strip=True) if location_el else "Peru"
-
-                is_remote = check_remote(title + " " + location)
-
-                jobs.append({
-                    "id": hashlib.md5(href.encode()).hexdigest(),
-                    "title": title,
-                    "company": company,
-                    "location": location,
-                    "salary": "",
-                    "url": href,
-                    "source": "jobsfirst",
-                    "is_remote": is_remote,
-                    "category": classify_job(title),
-                })
-        except Exception:
-            continue
-    return jobs
 
 
 # ---- EMAIL ----
@@ -838,8 +794,6 @@ def send_email(jobs):
         "indeed": "#2557a7",
         "linkedin": "#0a66c2",
         "empleosperu": "#d32f2f",
-        "opcionempleo": "#e65100",
-        "jobsfirst": "#2e7d32",
     }
 
     cards = ""
@@ -956,10 +910,8 @@ class handler(BaseHTTPRequestHandler):
                 in_jobs = scrape_indeed(keywords, pages=1)
                 li_jobs = scrape_linkedin(keywords, pages=1)
                 ep_jobs = scrape_empleosperu(keywords, pages=1)
-                oe_jobs = scrape_opcionempleo(keywords, pages=1)
-                jf_jobs = scrape_jobsfirst(keywords, pages=1)
 
-                all_jobs = ct_jobs + bm_jobs + in_jobs + li_jobs + ep_jobs + oe_jobs + jf_jobs
+                all_jobs = ct_jobs + bm_jobs + in_jobs + li_jobs + ep_jobs
                 added = 0
                 for j in all_jobs:
                     added += save_job(j)
@@ -974,6 +926,13 @@ class handler(BaseHTTPRequestHandler):
                     "message": f"Cron: {len(all_jobs)} ofertas, {added} nuevas.",
                     "email_sent": email_sent,
                     "jobs_found": len(all_jobs),
+                    "by_source": {
+                        "computrabajo": len(ct_jobs),
+                        "bumeran": len(bm_jobs),
+                        "indeed": len(in_jobs),
+                        "linkedin": len(li_jobs),
+                        "empleosperu": len(ep_jobs),
+                    }
                 })
             except Exception as e:
                 self._json_response(500, {"success": False, "error": str(e)})
@@ -994,10 +953,8 @@ class handler(BaseHTTPRequestHandler):
                 in_jobs = scrape_indeed(keywords, pages=1)
                 li_jobs = scrape_linkedin(keywords, pages=1)
                 ep_jobs = scrape_empleosperu(keywords, pages=1)
-                oe_jobs = scrape_opcionempleo(keywords, pages=1)
-                jf_jobs = scrape_jobsfirst(keywords, pages=1)
 
-                all_jobs = ct_jobs + bm_jobs + in_jobs + li_jobs + ep_jobs + oe_jobs + jf_jobs
+                all_jobs = ct_jobs + bm_jobs + in_jobs + li_jobs + ep_jobs
                 added = 0
                 for j in all_jobs:
                     added += save_job(j)
@@ -1019,8 +976,6 @@ class handler(BaseHTTPRequestHandler):
                         "indeed": len(in_jobs),
                         "linkedin": len(li_jobs),
                         "empleosperu": len(ep_jobs),
-                        "opcionempleo": len(oe_jobs),
-                        "jobsfirst": len(jf_jobs),
                     }
                 })
             except Exception as e:
