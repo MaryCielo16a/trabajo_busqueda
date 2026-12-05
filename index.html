@@ -4553,10 +4553,10 @@
             let skills = getRelevantSkills(job);
             const interests = getRelevantInterests(job);
 
-            sortedCerts = sortedCerts.slice(0, 8);
+            sortedCerts = sortedCerts.slice(0, 6);
             sortedExp.forEach(e => { if (e.roles && e.roles.length > 3) e.roles = e.roles.slice(0, 3); });
-            sortedExtra = sortedExtra.slice(0, 3);
-            sortedExtra.forEach(e => { if (e.roles && e.roles.length > 3) e.roles = e.roles.slice(0, 3); });
+            sortedExtra = sortedExtra.slice(0, 2);
+            sortedExtra.forEach(e => { if (e.roles && e.roles.length > 2) e.roles = e.roles.slice(0, 2); });
 
             const condensedCV = condenseCVForReview(cvd, profileTitle);
             const condensedJob = condenseJobForReview(job);
@@ -4584,10 +4584,10 @@
             let skills = getRelevantSkills(job);
             const interests = getRelevantInterests(job);
 
-            sortedCerts = sortedCerts.slice(0, 8);
+            sortedCerts = sortedCerts.slice(0, 6);
             sortedExp.forEach(e => { if (e.roles && e.roles.length > 3) e.roles = e.roles.slice(0, 3); });
-            sortedExtra = sortedExtra.slice(0, 3);
-            sortedExtra.forEach(e => { if (e.roles && e.roles.length > 3) e.roles = e.roles.slice(0, 3); });
+            sortedExtra = sortedExtra.slice(0, 2);
+            sortedExtra.forEach(e => { if (e.roles && e.roles.length > 2) e.roles = e.roles.slice(0, 2); });
 
             const condensedCV = condenseCVForReview(cvd, profileTitle);
             const condensedJob = condenseJobForReview(job);
@@ -4636,29 +4636,28 @@ body{font-family:Calibri,'Segoe UI',Arial,sans-serif;display:flex;align-items:ce
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Calibri:wght@400;700&display=swap');
 * { margin: 0; padding: 0; box-sizing: border-box; }
-body { font-family: Calibri, 'Segoe UI', Arial, sans-serif; font-size: 10pt; color: #333; max-width: 210mm; margin: 0 auto; padding: 12mm 15mm; line-height: 1.3; }
-.cv-name { font-size: 20pt; font-weight: bold; color: #1a1a2e; text-align: center; margin-bottom: 1px; }
-.cv-title { font-size: 11pt; color: #4a4a6a; text-align: center; margin-bottom: 4px; }
-.cv-contact { text-align: center; font-size: 9pt; color: #555; margin-bottom: 10px; }
-.cv-section { margin-bottom: 8px; }
-.cv-section-title { font-size: 10.5pt; font-weight: bold; color: #1a1a2e; border-bottom: 1.5px solid #1a1a2e; padding-bottom: 2px; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.5px; }
-.cv-entry { margin-bottom: 5px; }
+body { font-family: Calibri, 'Segoe UI', Arial, sans-serif; font-size: 9.5pt; color: #333; max-width: 210mm; margin: 0 auto; padding: 10mm 14mm; line-height: 1.25; }
+.cv-name { font-size: 18pt; font-weight: bold; color: #1a1a2e; text-align: center; margin-bottom: 0; }
+.cv-title { font-size: 10pt; color: #4a4a6a; text-align: center; margin-bottom: 2px; }
+.cv-contact { text-align: center; font-size: 8.5pt; color: #555; margin-bottom: 6px; }
+.cv-section { margin-bottom: 5px; }
+.cv-section-title { font-size: 9.5pt; font-weight: bold; color: #1a1a2e; border-bottom: 1.5px solid #1a1a2e; padding-bottom: 1px; margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.5px; }
+.cv-entry { margin-bottom: 3px; }
 .cv-entry-header { display: flex; justify-content: space-between; align-items: baseline; }
-.cv-entry-title { font-weight: bold; font-size: 10pt; }
-.cv-entry-location { color: #555; font-size: 9pt; }
-.cv-entry-date { color: #555; font-size: 9pt; text-align: right; white-space: nowrap; }
-.cv-entry-detail { color: #444; font-size: 9pt; font-style: italic; }
-.cv-entry-company { font-size: 9pt; color: #555; margin-bottom: 1px; }
-.cv-roles { list-style: disc; margin-left: 18px; margin-top: 2px; }
-.cv-roles li { font-size: 9pt; margin-bottom: 1px; color: #333; line-height: 1.3; }
-.cv-skills-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 16px; }
-.cv-skill-item { font-size: 9pt; }
+.cv-entry-title { font-weight: bold; font-size: 9.5pt; }
+.cv-entry-location { color: #555; font-size: 8.5pt; }
+.cv-entry-date { color: #555; font-size: 8.5pt; text-align: right; white-space: nowrap; }
+.cv-entry-detail { color: #444; font-size: 8.5pt; font-style: italic; }
+.cv-entry-company { font-size: 8.5pt; color: #555; margin-bottom: 0; }
+.cv-roles { list-style: disc; margin-left: 16px; margin-top: 1px; }
+.cv-roles li { font-size: 8.5pt; margin-bottom: 0; color: #333; line-height: 1.25; }
+.cv-skills-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 14px; }
+.cv-skill-item { font-size: 8.5pt; }
 .cv-skill-item b { color: #1a1a2e; }
-.cv-interests { font-size: 9pt; color: #444; }
-.cv-languages { font-size: 9pt; }
-.cv-badge { display: inline-block; background: #e8f5e9; color: #2e7d32; padding: 0px 6px; border-radius: 10px; font-size: 8pt; font-weight: bold; margin-left: 6px; }
-.cv-summary { font-size: 9pt; color: #444; text-align: center; margin-bottom: 8px; line-height: 1.4; padding: 0 15px; }
-@page { size: A4; margin: 10mm 12mm; }
+.cv-interests { font-size: 8.5pt; color: #444; }
+.cv-languages { font-size: 8.5pt; }
+.cv-summary { font-size: 8.5pt; color: #444; text-align: center; margin-bottom: 5px; line-height: 1.3; padding: 0 10px; }
+@page { size: A4; margin: 8mm 10mm; }
 .no-print { text-align: center; margin-bottom: 20px; padding: 12px; background: #f0f2ff; border-radius: 8px; }
 .no-print button { padding: 10px 24px; background: #667eea; color: white; border: none; border-radius: 6px; font-size: 14px; font-weight: bold; cursor: pointer; margin: 0 6px; }
 .no-print button:hover { background: #5568d3; }
@@ -4683,12 +4682,15 @@ body { font-family: Calibri, 'Segoe UI', Arial, sans-serif; font-size: 10pt; col
 .improve-btn:disabled { background: #ccc; cursor: not-allowed; }
 .cv-ready { text-align: center; margin-top: 12px; padding: 10px; background: #e8f5e9; border-radius: 6px; font-size: 14px; color: #2e7d32; font-weight: bold; }
 @media print {
-    body { padding: 8mm 12mm; font-size: 9.5pt; }
+    body { padding: 6mm 10mm; font-size: 9pt; line-height: 1.2; }
     .no-print { display: none; }
-    .cv-section { margin-bottom: 6px; }
-    .cv-entry { margin-bottom: 4px; }
-    .cv-roles li { font-size: 8.5pt; }
-    .cv-section-title { font-size: 10pt; margin-bottom: 4px; }
+    .cv-section { margin-bottom: 4px; }
+    .cv-entry { margin-bottom: 2px; }
+    .cv-roles li { font-size: 8pt; }
+    .cv-section-title { font-size: 9pt; margin-bottom: 2px; }
+    .cv-name { font-size: 16pt; }
+    .cv-contact { margin-bottom: 4px; }
+    .cv-summary { margin-bottom: 4px; }
 }
 </style>
 </head>
@@ -4759,18 +4761,15 @@ ${perfilProfesional ? `<div class="cv-summary">${perfilProfesional}</div>` : ''}
 </div>
 
 <div class="cv-section">
-    <div class="cv-section-title">Intereses y Habilidades</div>
-    <div style="margin-bottom:6px;font-weight:bold;font-size:10pt;">Habilidades</div>
+    <div class="cv-section-title">Habilidades</div>
     <div class="cv-skills-grid">
         ${skills.map(([k,v]) => `<div class="cv-skill-item"><b>${k}:</b> ${v || '—'}</div>`).join('')}
     </div>
-    <div style="margin-top:8px;font-weight:bold;font-size:10pt;">Intereses</div>
-    <div class="cv-interests">${interests.join(' | ')}</div>
 </div>
 
 <div class="cv-section">
-    <div class="cv-section-title">Idiomas</div>
-    ${cvd.languages.filter(l => !/espa[ñn]ol|spanish|nativ/i.test(l)).map(l => `<div class="cv-languages">${l}</div>`).join('')}
+    <div class="cv-section-title">Intereses e Idiomas</div>
+    <div class="cv-interests">${interests.join(' | ')} | ${cvd.languages.filter(l => !/espa[ñn]ol|spanish|nativ/i.test(l)).join(' | ')}</div>
 </div>
 
 ` + '<script>' + `
