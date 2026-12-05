@@ -860,6 +860,18 @@ class handler(BaseHTTPRequestHandler):
         elif path == "/api/scrape_status":
             self._json_response(200, {"is_scraping": False, "progress": 100})
 
+        elif path == "/api/debug-scrape":
+            import traceback
+            results = {"cloudscraper_available": cloudscraper is not None}
+            keywords = ["analista de datos"]
+            for name, fn in [("bumeran", scrape_bumeran), ("indeed", scrape_indeed), ("empleosperu", scrape_empleosperu)]:
+                try:
+                    jobs = fn(keywords, pages=1)
+                    results[name] = {"count": len(jobs), "sample": jobs[0]["title"] if jobs else None}
+                except Exception as e:
+                    results[name] = {"error": str(e), "traceback": traceback.format_exc()}
+            self._json_response(200, results)
+
         elif path == "/api/user/profile":
             auth = self.headers.get("Authorization", "")
             token = auth.replace("Bearer ", "") if auth.startswith("Bearer ") else ""
