@@ -2717,6 +2717,124 @@
             document.getElementById('statEmpleosperu').textContent = bySrc.empleosperu || 0;
         }
 
+        const CORS_PROXY = 'https://api.allorigins.win/raw?url=';
+
+        function md5Hash(str) {
+            let hash = 0;
+            for (let i = 0; i < str.length; i++) {
+                const char = str.charCodeAt(i);
+                hash = ((hash << 5) - hash) + char;
+                hash = hash & hash;
+            }
+            return Math.abs(hash).toString(16).padStart(8, '0');
+        }
+
+        function checkRemote(text) {
+            const remoteWords = ['remoto', 'remote', 'home office', 'teletrabajo', 'virtual', 'trabajo desde casa', 'work from home', 'hibrido', 'híbrido'];
+            const lower = text.toLowerCase();
+            return remoteWords.some(w => lower.includes(w));
+        }
+
+        function classifyJob(title) {
+            const t = title.toLowerCase();
+            const cats = {
+                frontend: ['frontend', 'front-end', 'react', 'vue', 'angular', 'html', 'css', 'ui', 'ux'],
+                backend: ['backend', 'back-end', 'node', 'python', 'java', 'php', 'django', '.net'],
+                fullstack: ['fullstack', 'full-stack', 'full stack'],
+                data: ['data', 'datos', 'analista', 'analyst', 'bi', 'power bi', 'sql', 'excel'],
+                mobile: ['mobile', 'android', 'ios', 'flutter', 'react native'],
+                devops: ['devops', 'cloud', 'aws', 'docker', 'kubernetes'],
+            };
+            for (const [cat, words] of Object.entries(cats)) {
+                if (words.some(w => t.includes(w))) return cat;
+            }
+            return 'otro';
+        }
+
+        async function scrapeClientBumeran(keywords) {
+            const jobs = [];
+            const seen = new Set();
+            for (const kw of keywords) {
+                try {
+                    const url = `https://www.bumeran.com.pe/empleos-busqueda-${kw.trim().replace(/\s+/g, '-')}.html`;
+                    const resp = await fetch(CORS_PROXY + encodeURIComponent(url));
+                    if (!resp.ok) continue;
+                    const html = await resp.text();
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+                    doc.querySelectorAll('a[href*="/empleos/"]').forEach(a => {
+                        let href = a.getAttribute('href') || '';
+                        const title = a.textContent.trim();
+                        if (!title || title.length < 5 || href.endsWith('empleos/')) return;
+                        if (!href.startsWith('http')) href = 'https://www.bumeran.com.pe' + href;
+                        if (seen.has(href)) return;
+                        seen.add(href);
+                        jobs.push({ id: md5Hash(href), title, company: 'Empresa', location: 'Peru', salary: '', url: href, source: 'bumeran', is_remote: checkRemote(title), category: classifyJob(title) });
+                    });
+                } catch(e) { console.log('Bumeran error:', e.message); }
+            }
+            return jobs;
+        }
+
+        async function scrapeClientIndeed(keywords) {
+            const jobs = [];
+            for (const kw of keywords) {
+                try {
+                    const url = `https://pe.indeed.com/jobs?q=${encodeURIComponent(kw.trim())}&l=Peru`;
+                    const resp = await fetch(CORS_PROXY + encodeURIComponent(url));
+                    if (!resp.ok) continue;
+                    const html = await resp.text();
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+                    const cards = doc.querySelectorAll('.job_seen_beacon, .cardOutline, .tapItem, .slider_item');
+                    cards.forEach(card => {
+                        const a = card.querySelector('a[href]');
+                        if (!a) return;
+                        const titleEl = card.querySelector('h2') || card.querySelector('span[title]') || a;
+                        const title = titleEl.textContent.trim();
+                        let href = a.getAttribute('href') || '';
+                        if (!title || title.length < 5) return;
+                        if (!href.startsWith('http')) href = 'https://pe.indeed.com' + href;
+                        const companyEl = card.querySelector('[data-testid="company-name"], .companyName');
+                        const company = companyEl ? companyEl.textContent.trim() : 'Empresa';
+                        const locEl = card.querySelector('[data-testid="text-location"], .companyLocation');
+                        const location = locEl ? locEl.textContent.trim() : 'Peru';
+                        jobs.push({ id: md5Hash(href), title, company, location, salary: '', url: href, source: 'indeed', is_remote: checkRemote(title + ' ' + location), category: classifyJob(title) });
+                    });
+                } catch(e) { console.log('Indeed error:', e.message); }
+            }
+            return jobs;
+        }
+
+        async function scrapeClientEmpleosPeru(keywords) {
+            const jobs = [];
+            const seen = new Set();
+            const BASE = 'https://mtpe-candidatos.empleosperu.gob.pe';
+            try {
+                const resp = await fetch(CORS_PROXY + encodeURIComponent(BASE + '/api/jobs?limit=50&offset=0'));
+                if (!resp.ok) return jobs;
+                const data = await resp.json();
+                const kwLower = keywords.map(k => k.trim().toLowerCase().split(/\s+/)).flat();
+                for (const item of (data.data || [])) {
+                    const title = item.positionTitle || '';
+                    if (!title || title.length < 3) continue;
+                    const titleLower = title.toLowerCase();
+                    if (!kwLower.some(w => titleLower.includes(w))) continue;
+                    const jobId = item.id;
+                    if (seen.has(jobId)) continue;
+                    seen.add(jobId);
+                    const company = item.companyName || 'Estado Peruano';
+                    const ext = item.extended || {};
+                    const wm = ext.workMode || '';
+                    const isRemote = ['3','4'].includes(wm) || checkRemote(title);
+                    let salary = '';
+                    const pkgs = item.offeredRemunerationPackages || [];
+                    if (pkgs.length) { salary = `S/${pkgs[0].minimumAmount || 0} - S/${pkgs[0].maximumAmount || 0}`; }
+                    const jobUrl = BASE + '/search-jobs/description?jobId=' + jobId;
+                    jobs.push({ id: md5Hash(jobUrl), title, company, location: 'Peru', salary, url: jobUrl, source: 'empleosperu', is_remote: isRemote, category: classifyJob(title) });
+                }
+            } catch(e) { console.log('EmpleosPeru error:', e.message); }
+            return jobs;
+        }
+
         async function scrapeJobs(pages) {
             const btn = event.target;
             btn.disabled = true;
@@ -2727,37 +2845,81 @@
 
             progressContainer.classList.add('active');
             progressText.textContent = 'Buscando ofertas en 5 plataformas...';
-            progressFill.style.width = '20%';
-            progressFill.textContent = 'Buscando...';
+            progressFill.style.width = '10%';
+            progressFill.textContent = 'Servidor...';
+
+            const counts = { computrabajo: 0, linkedin: 0, bumeran: 0, indeed: 0, empleosperu: 0 };
+            let allJobs = [];
 
             try {
-                const response = await fetch('/api/scrape', {
+                // 1. Server-side: Computrabajo + LinkedIn
+                const serverPromise = fetch('/api/scrape', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pages: pages })
-                });
+                    body: JSON.stringify({ pages })
+                }).then(r => r.json()).catch(() => ({ success: false, jobs: [] }));
 
-                const data = await response.json();
+                // 2. Get keywords for client-side scraping
+                const filtersResp = await fetch('/api/filters');
+                const filtersData = await filtersResp.json();
+                const keywords = (filtersData.filters || []).filter(f => f.active).map(f => f.keyword);
+                if (keywords.length === 0) keywords.push('desarrollador', 'analista');
+
+                progressFill.style.width = '30%';
+                progressFill.textContent = 'Navegador...';
+                progressText.textContent = 'Buscando en Bumeran, Indeed, Empleos Peru desde tu navegador...';
+
+                // 3. Client-side: Bumeran + Indeed + Empleos Peru (in parallel)
+                const [bmJobs, inJobs, epJobs, serverData] = await Promise.all([
+                    scrapeClientBumeran(keywords),
+                    scrapeClientIndeed(keywords),
+                    scrapeClientEmpleosPeru(keywords),
+                    serverPromise
+                ]);
+
+                progressFill.style.width = '80%';
+                progressFill.textContent = 'Guardando...';
+
+                // Server results
+                if (serverData.success && serverData.jobs) {
+                    allJobs = allJobs.concat(serverData.jobs);
+                    counts.computrabajo = serverData.by_source?.computrabajo || 0;
+                    counts.linkedin = serverData.by_source?.linkedin || 0;
+                }
+
+                // Client results
+                counts.bumeran = bmJobs.length;
+                counts.indeed = inJobs.length;
+                counts.empleosperu = epJobs.length;
+                const clientJobs = [...bmJobs, ...inJobs, ...epJobs];
+                allJobs = allJobs.concat(clientJobs);
+
+                // Save client-side jobs to server DB
+                if (clientJobs.length > 0) {
+                    fetch('/api/save-jobs', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ jobs: clientJobs })
+                    }).catch(() => {});
+                }
 
                 progressFill.style.width = '100%';
                 progressFill.textContent = '100%';
 
-                if (data.success && data.jobs) {
-                    storeJobs(data.jobs);
+                if (allJobs.length > 0) {
+                    storeJobs(allJobs);
                     renderJobs();
-
-                    const msg = `Encontradas ${data.jobs_found} ofertas\n` +
-                        `Computrabajo: ${data.by_source.computrabajo}\n` +
-                        `Bumeran: ${data.by_source.bumeran}\n` +
-                        `Indeed: ${data.by_source.indeed}\n` +
-                        `LinkedIn: ${data.by_source.linkedin}\n` +
-                        (data.email_sent ? '\n📧 Email enviado con ofertas remotas' : '');
-                    progressText.textContent = msg;
-                } else {
-                    progressText.textContent = 'Error: ' + (data.error || 'Sin resultados');
                 }
 
-                setTimeout(() => progressContainer.classList.remove('active'), 5000);
+                const total = Object.values(counts).reduce((a, b) => a + b, 0);
+                progressText.textContent = `Encontradas ${total} ofertas\n` +
+                    `Computrabajo: ${counts.computrabajo}\n` +
+                    `Bumeran: ${counts.bumeran}\n` +
+                    `Indeed: ${counts.indeed}\n` +
+                    `LinkedIn: ${counts.linkedin}\n` +
+                    `Empleos Peru: ${counts.empleosperu}`;
+
+                setTimeout(() => progressContainer.classList.remove('active'), 6000);
             } catch (error) {
                 progressText.textContent = 'Error: ' + error.message;
                 setTimeout(() => progressContainer.classList.remove('active'), 5000);

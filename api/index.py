@@ -953,17 +953,26 @@ class handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/")
 
-        if path == "/api/scrape":
+        if path == "/api/save-jobs":
+            try:
+                content_length = int(self.headers.get("Content-Length", 0))
+                body = json.loads(self.rfile.read(content_length)) if content_length else {}
+                client_jobs = body.get("jobs", [])
+                added = 0
+                for j in client_jobs:
+                    added += save_job(j)
+                self._json_response(200, {"success": True, "added": added})
+            except Exception as e:
+                self._json_response(500, {"success": False, "error": str(e)})
+
+        elif path == "/api/scrape":
             try:
                 keywords = get_active_keywords()
 
                 ct_jobs = scrape_computrabajo(keywords, pages=1)
-                bm_jobs = scrape_bumeran(keywords, pages=1)
-                in_jobs = scrape_indeed(keywords, pages=1)
                 li_jobs = scrape_linkedin(keywords, pages=1)
-                ep_jobs = scrape_empleosperu(keywords, pages=1)
 
-                all_jobs = ct_jobs + bm_jobs + in_jobs + li_jobs + ep_jobs
+                all_jobs = ct_jobs + li_jobs
                 added = 0
                 for j in all_jobs:
                     added += save_job(j)
@@ -981,10 +990,7 @@ class handler(BaseHTTPRequestHandler):
                     "jobs": all_jobs,
                     "by_source": {
                         "computrabajo": len(ct_jobs),
-                        "bumeran": len(bm_jobs),
-                        "indeed": len(in_jobs),
                         "linkedin": len(li_jobs),
-                        "empleosperu": len(ep_jobs),
                     }
                 })
             except Exception as e:
