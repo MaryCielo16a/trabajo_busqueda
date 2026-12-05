@@ -54,6 +54,8 @@ RECIPIENT_EMAILS = os.getenv(
     "anamariatapiahurtado3@gmail.com,u20211e348@gmail.com"
 ).split(",")
 
+SCRAPINGBEE_API_KEY = os.getenv("SCRAPINGBEE_API_KEY", "")
+
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
@@ -61,6 +63,20 @@ HEADERS = {
     "Accept-Encoding": "gzip, deflate, br",
     "Connection": "keep-alive",
 }
+
+
+def scrapingbee_get(url, timeout=30):
+    if not SCRAPINGBEE_API_KEY:
+        return None
+    try:
+        resp = requests.get(
+            "https://app.scrapingbee.com/api/v1/",
+            params={"api_key": SCRAPINGBEE_API_KEY, "url": url, "render_js": "false", "premium_proxy": "false"},
+            timeout=timeout,
+        )
+        return resp
+    except Exception:
+        return None
 
 PERU_CITIES = ["lima", "arequipa", "trujillo", "cusco", "piura", "chiclayo", "huancayo", "iquitos", "tacna", "callao", "peru", "remoto", "remote", "home"]
 REMOTE_WORDS = ["remoto", "remote", "home office", "teletrabajo", "virtual", "trabajo desde casa", "work from home", "hibrido", "híbrido"]
@@ -454,108 +470,89 @@ def scrape_computrabajo(keywords, pages=1):
 def scrape_bumeran(keywords, pages=1):
     jobs = []
     seen_ids = set()
-    scraper = cloudscraper.create_scraper() if cloudscraper else requests.Session()
-    scraper.headers.update(HEADERS)
 
     for keyword in keywords:
         kw = keyword.strip()
         if not kw:
             continue
 
-        # Try JSON API first (with cloudscraper to bypass Cloudflare)
-        for page in range(0, pages):
+        for page in range(1, pages + 1):
+            url = f"{BUMERAN_BASE_URL}/empleos-busqueda-{kw.replace(' ', '-')}.html"
+            if page > 1:
+                url = f"{BUMERAN_BASE_URL}/empleos-buscar-{kw.replace(' ', '-')}-pagina-{page}.html"
             try:
-                api_url = f"{BUMERAN_BASE_URL}/api/avisos/searchV2?pageSize=20&page={page}&sort=RELEVANTES"
-                resp = scraper.post(
-                    api_url,
-                    headers={
-                        "Content-Type": "application/json",
-                        "x-site-id": "BMPE",
-                    },
-                    json={"query": kw},
-                    timeout=15,
-                )
-                if resp.status_code != 200:
+                resp = scrapingbee_get(url)
+                if not resp or resp.status_code != 200:
                     continue
-                data = resp.json()
-                for item in data.get("content", []):
-                    job_id = str(item.get("id", ""))
-                    if not job_id or job_id in seen_ids:
-                        continue
-                    seen_ids.add(job_id)
+                soup = BeautifulSoup(resp.content, "html.parser")
 
-                    title = item.get("titulo", "")
-                    company = item.get("empresa", "Empresa")
-                    location = item.get("localizacion", "Peru")
-                    modality = item.get("modalidadTrabajo", "")
-                    is_remote = modality.lower() in ["remoto", "híbrido", "hibrido"] or check_remote(title + " " + location)
-                    job_url = f"{BUMERAN_BASE_URL}/empleos/{job_id}.html"
+                cards = soup.find_all("div", {"class": "aviso"})
+                if not cards:
+                    cards = soup.find_all("div", {"class": "listing__item"})
+                if not cards:
+                    for a in soup.find_all("a", href=True):
+                        href = a.get("href", "")
+                        if "/empleos/" not in href or href.endswith("empleos/"):
+                            continue
+                        title = a.get_text(strip=True)
+                        if not title or len(title) < 5:
+                            continue
+                        if not href.startswith("http"):
+                            href = BUMERAN_BASE_URL + href
+                        if href in seen_ids:
+                            continue
+                        seen_ids.add(href)
+                        jobs.append({
+                            "id": hashlib.md5(href.encode()).hexdigest(),
+                            "title": title,
+                            "company": "Empresa",
+                            "location": "Peru",
+                            "salary": "",
+                            "url": href,
+                            "source": "bumeran",
+                            "is_remote": check_remote(title),
+                            "category": classify_job(title),
+                        })
+                    continue
+
+                for card in cards:
+                    a = card.find("a", href=True)
+                    if not a:
+                        continue
+                    title = a.get_text(strip=True)
+                    href = a.get("href", "")
+                    if not title or len(title) < 5:
+                        continue
+                    if not href.startswith("http"):
+                        href = BUMERAN_BASE_URL + href
+                    if href in seen_ids:
+                        continue
+                    seen_ids.add(href)
+
+                    company_el = card.find("div", {"class": "company"}) or card.find("h3")
+                    company = company_el.get_text(strip=True) if company_el else "Empresa"
+                    location_el = card.find("span", {"class": "location"}) or card.find("div", {"class": "ubicacion"})
+                    location = location_el.get_text(strip=True) if location_el else "Peru"
 
                     jobs.append({
-                        "id": hashlib.md5(job_url.encode()).hexdigest(),
+                        "id": hashlib.md5(href.encode()).hexdigest(),
                         "title": title,
                         "company": company,
                         "location": location,
                         "salary": "",
-                        "url": job_url,
+                        "url": href,
                         "source": "bumeran",
-                        "is_remote": is_remote,
+                        "is_remote": check_remote(title + " " + location),
                         "category": classify_job(title),
                     })
             except Exception:
                 continue
-
-        # Fallback to HTML scraping if API returned nothing
-        if not jobs:
-            for page in range(1, pages + 1):
-                for url in [
-                    f"{BUMERAN_BASE_URL}/empleos-busqueda-{kw.replace(' ', '-')}.html",
-                    f"{BUMERAN_BASE_URL}/empleos-buscar-{kw.replace(' ', '-')}-pagina-{page}.html",
-                ]:
-                    try:
-                        resp = scraper.get(url, timeout=15)
-                        if resp.status_code != 200:
-                            continue
-                        soup = BeautifulSoup(resp.content, "html.parser")
-                        for a in soup.find_all("a", href=True):
-                            href = a.get("href", "")
-                            if "/empleos/" not in href:
-                                continue
-                            title = a.get_text(strip=True)
-                            if not title or len(title) < 5:
-                                continue
-                            if not href.startswith("http"):
-                                href = BUMERAN_BASE_URL + href
-                            if href in seen_ids:
-                                continue
-                            seen_ids.add(href)
-                            jobs.append({
-                                "id": hashlib.md5(href.encode()).hexdigest(),
-                                "title": title,
-                                "company": "Empresa",
-                                "location": "Peru",
-                                "salary": "",
-                                "url": href,
-                                "source": "bumeran",
-                                "is_remote": check_remote(title),
-                                "category": classify_job(title),
-                            })
-                    except Exception:
-                        continue
 
     return jobs
 
 
 def scrape_indeed(keywords, pages=1):
     jobs = []
-    scraper = cloudscraper.create_scraper() if cloudscraper else requests.Session()
-    scraper.headers.update(HEADERS)
-    scraper.headers["Accept"] = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
-    scraper.headers["Accept-Language"] = "es-PE,es;q=0.9,en;q=0.8"
-    scraper.headers["Referer"] = "https://pe.indeed.com/"
-    scraper.headers["Sec-Fetch-Dest"] = "document"
-    scraper.headers["Sec-Fetch-Mode"] = "navigate"
-    scraper.headers["Sec-Fetch-Site"] = "same-origin"
 
     for keyword in keywords:
         kw = keyword.strip()
@@ -565,8 +562,8 @@ def scrape_indeed(keywords, pages=1):
             start = page * 10
             url = f"{INDEED_BASE_URL}/jobs?q={quote(kw)}&l=Peru&start={start}"
             try:
-                resp = scraper.get(url, timeout=15)
-                if resp.status_code != 200:
+                resp = scrapingbee_get(url)
+                if not resp or resp.status_code != 200:
                     continue
                 soup = BeautifulSoup(resp.content, "html.parser")
 
@@ -689,20 +686,6 @@ def scrape_linkedin(keywords, pages=1):
 def scrape_empleosperu(keywords, pages=1):
     jobs = []
     seen_ids = set()
-    session = requests.Session()
-    session.headers.update(HEADERS)
-    session.headers["Accept"] = "application/json, text/plain, */*"
-
-    dept_map = {}
-    try:
-        tax_resp = session.get(f"{EMPLEOSPERU_BASE_URL}/api/additionalDisplayData?language=es-pe", timeout=10)
-        if tax_resp.status_code == 200:
-            tax_data = tax_resp.json()
-            for dept in tax_data.get("DEPARTMENT", []):
-                dept_map[dept.get("id", "")] = dept.get("name", "")
-    except Exception:
-        pass
-
     work_mode_map = {"1": "Presencial", "2": "Presencial", "3": "Remoto", "4": "Híbrido"}
 
     for keyword in keywords:
@@ -712,10 +695,10 @@ def scrape_empleosperu(keywords, pages=1):
         limit = 30
         for page in range(0, pages):
             offset = page * limit
-            api_url = f"{EMPLEOSPERU_BASE_URL}/api/jobs?limit={limit}&positionTitle={quote(kw)}&offset={offset}"
+            api_url = f"{EMPLEOSPERU_BASE_URL}/api/jobs?limit={limit}&offset={offset}"
             try:
-                resp = session.get(api_url, timeout=10)
-                if resp.status_code != 200:
+                resp = scrapingbee_get(api_url)
+                if not resp or resp.status_code != 200:
                     continue
                 data = resp.json()
                 for item in data.get("data", []):
@@ -727,12 +710,18 @@ def scrape_empleosperu(keywords, pages=1):
                     title = item.get("positionTitle", "")
                     if not title or len(title) < 3:
                         continue
+
+                    title_lower = title.lower()
+                    kw_lower = kw.lower()
+                    kw_words = kw_lower.split()
+                    if not any(w in title_lower for w in kw_words):
+                        continue
+
                     company = item.get("companyName", "Estado Peruano") or "Estado Peruano"
                     loc_data = item.get("location") or {}
                     dept_id = loc_data.get("DEPARTMENT", "")
-                    location = dept_map.get(dept_id, "Peru")
+                    location = f"Peru - Dept. {dept_id}" if dept_id else "Peru"
 
-                    work_mode = ""
                     ext = item.get("extended") or {}
                     wm = ext.get("workMode", "")
                     work_mode = work_mode_map.get(wm, "")
@@ -861,36 +850,35 @@ class handler(BaseHTTPRequestHandler):
             self._json_response(200, {"is_scraping": False, "progress": 100})
 
         elif path == "/api/debug-scrape":
-            import traceback
-            results = {"cloudscraper_available": cloudscraper is not None}
-            # Test Bumeran API
+            results = {"scrapingbee_configured": bool(SCRAPINGBEE_API_KEY)}
+            # Test Bumeran via ScrapingBee
             try:
-                scraper = cloudscraper.create_scraper() if cloudscraper else requests.Session()
-                scraper.headers.update(HEADERS)
-                resp = scraper.post(
-                    f"{BUMERAN_BASE_URL}/api/avisos/searchV2?pageSize=5&page=0&sort=RELEVANTES",
-                    headers={"Content-Type": "application/json", "x-site-id": "BMPE"},
-                    json={"query": "analista"},
-                    timeout=15,
-                )
-                results["bumeran"] = {"status": resp.status_code, "body_preview": resp.text[:300]}
+                url = f"{BUMERAN_BASE_URL}/empleos-busqueda-analista.html"
+                resp = scrapingbee_get(url)
+                if resp:
+                    has_links = "/empleos/" in resp.text
+                    results["bumeran"] = {"status": resp.status_code, "has_job_links": has_links, "body_len": len(resp.text)}
+                else:
+                    results["bumeran"] = {"error": "No ScrapingBee key or request failed"}
             except Exception as e:
                 results["bumeran"] = {"error": str(e)}
-            # Test Indeed
+            # Test Indeed via ScrapingBee
             try:
-                scraper2 = cloudscraper.create_scraper() if cloudscraper else requests.Session()
-                scraper2.headers.update(HEADERS)
-                resp2 = scraper2.get(f"{INDEED_BASE_URL}/jobs?q=analista&l=Peru&start=0", timeout=15)
-                has_cards = "job_seen_beacon" in resp2.text or "cardOutline" in resp2.text or "tapItem" in resp2.text
-                results["indeed"] = {"status": resp2.status_code, "has_job_cards": has_cards, "body_len": len(resp2.text), "body_preview": resp2.text[:300]}
+                resp2 = scrapingbee_get(f"{INDEED_BASE_URL}/jobs?q=analista&l=Peru&start=0")
+                if resp2:
+                    has_cards = "job_seen_beacon" in resp2.text or "cardOutline" in resp2.text or "tapItem" in resp2.text
+                    results["indeed"] = {"status": resp2.status_code, "has_job_cards": has_cards, "body_len": len(resp2.text)}
+                else:
+                    results["indeed"] = {"error": "No ScrapingBee key or request failed"}
             except Exception as e:
                 results["indeed"] = {"error": str(e)}
-            # Test Empleos Peru API
+            # Test Empleos Peru API via ScrapingBee
             try:
-                resp3 = requests.get(f"{EMPLEOSPERU_BASE_URL}/api/jobs?limit=5&offset=0", headers={**HEADERS, "Accept": "application/json"}, timeout=10)
-                results["empleosperu_all"] = {"status": resp3.status_code, "body_preview": resp3.text[:300]}
-                resp4 = requests.get(f"{EMPLEOSPERU_BASE_URL}/api/jobs?limit=5&positionTitle=analista&offset=0", headers={**HEADERS, "Accept": "application/json"}, timeout=10)
-                results["empleosperu_search"] = {"status": resp4.status_code, "body_preview": resp4.text[:300]}
+                resp3 = scrapingbee_get(f"{EMPLEOSPERU_BASE_URL}/api/jobs?limit=3&offset=0")
+                if resp3:
+                    results["empleosperu"] = {"status": resp3.status_code, "body_preview": resp3.text[:300]}
+                else:
+                    results["empleosperu"] = {"error": "No ScrapingBee key or request failed"}
             except Exception as e:
                 results["empleosperu"] = {"error": str(e)}
             self._json_response(200, results)
