@@ -1623,22 +1623,40 @@ Mejora el CV aplicando las sugerencias. Responde SOLO con el JSON:"""
                     return
 
                 user_profile = body.get("user_profile", "")
+                mode = body.get("mode", "info")
 
                 job_context = f"Titulo: {job_title}\nEmpresa: {job_company}\nDescripcion: {job_description[:3000]}"
                 if job_requirements:
                     job_context += f"\nRequisitos: {job_requirements[:1000]}"
 
-                system_prompt = "Eres un asistente experto en analisis de ofertas laborales. Responde en español de forma clara y concisa."
-                if user_profile:
-                    system_prompt += " Tienes acceso al perfil profesional del usuario. Cuando la pregunta sea sobre compatibilidad, habilidades, experiencia o proyectos del usuario, responde basandote en su perfil. Cuando la pregunta sea sobre la oferta en si, usa la informacion de la oferta."
+                if mode == "application" and user_profile:
+                    system_prompt = (
+                        "Eres un asistente que ayuda a un candidato a responder preguntas de postulacion laboral. "
+                        "Responde EN PRIMERA PERSONA como si fueras el candidato, usando su perfil profesional real. "
+                        "Redacta respuestas profesionales, concisas y convincentes para formularios de postulacion. "
+                        "Usa datos reales del perfil: proyectos, tecnologias, logros con metricas. "
+                        "No inventes experiencias que no esten en el perfil. Responde en español."
+                    )
+                elif user_profile:
+                    system_prompt = (
+                        "Eres un asistente experto en analisis de ofertas laborales. Responde en español de forma clara y concisa. "
+                        "Tienes acceso al perfil profesional del usuario. Cuando la pregunta sea sobre compatibilidad, "
+                        "habilidades, experiencia o proyectos del usuario, responde basandote en su perfil. "
+                        "Cuando la pregunta sea sobre la oferta en si, usa la informacion de la oferta. No inventes datos."
+                    )
                 else:
-                    system_prompt += " Basate SOLO en la informacion de la oferta proporcionada. Si la informacion no esta disponible en la oferta, dilo claramente."
-                system_prompt += " No inventes datos."
+                    system_prompt = (
+                        "Eres un asistente experto en analisis de ofertas laborales. Responde en español de forma clara y concisa. "
+                        "Basate SOLO en la informacion de la oferta proporcionada. Si la informacion no esta disponible en la oferta, dilo claramente. No inventes datos."
+                    )
 
                 user_msg = f"Oferta laboral:\n{job_context}\n\n"
                 if user_profile:
-                    user_msg += f"Perfil del usuario:\n{user_profile[:2000]}\n\n"
-                user_msg += f"Pregunta: {question}"
+                    user_msg += f"Perfil del candidato:\n{user_profile[:2000]}\n\n"
+                if mode == "application":
+                    user_msg += f"Pregunta de la postulacion que el candidato debe responder: {question}"
+                else:
+                    user_msg += f"Pregunta: {question}"
 
                 groq_resp = requests.post(
                     "https://api.groq.com/openai/v1/chat/completions",
