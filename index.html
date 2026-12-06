@@ -4530,38 +4530,66 @@
         function getRelevantSkills(job) {
             const cat = job.category || 'otro';
             const t = (job.title || '').toLowerCase();
+            const desc = (job.description || '').toLowerCase();
             const all = Object.entries(getCVData().skills);
-            const priority = [];
-            const rest = [];
+
+            const skillRelevance = {
+                data: ['power bi', 'excel', 'analisis de datos', 'power automate', 'sap', 'power apps', 'project microsoft', 'sql'],
+                backend: ['backend', 'framework', 'desarrollo web', 'sql', 'java'],
+                frontend: ['ux', 'desarrollo web', 'framework'],
+                fullstack: ['backend', 'framework', 'desarrollo web', 'ux', 'sql'],
+                devops: ['desarrollo web', 'framework'],
+            };
+
+            const relevant = skillRelevance[cat] || [];
+            const universal = ['excel', 'project microsoft'];
+
+            const matched = [];
+            const extra = [];
 
             for (const [k, v] of all) {
                 const kl = k.toLowerCase();
-                if (cat === 'data' || t.includes('data') || t.includes('analista')) {
-                    if (['power bi','excel','analisis de datos','power automate','sap'].some(s => kl.includes(s))) { priority.push([k,v]); continue; }
+                const vl = (v || '').toLowerCase();
+                const combined = kl + ' ' + vl;
+                const isRelevant = relevant.some(s => kl.includes(s) || combined.includes(s));
+                const isUniversal = universal.some(s => kl.includes(s));
+                const mentionedInJob = t.includes(kl) || desc.includes(kl) || (vl && vl.split(',').some(skill => t.includes(skill.trim()) || desc.includes(skill.trim())));
+
+                if (isRelevant || mentionedInJob) {
+                    matched.push([k, v]);
+                } else if (isUniversal) {
+                    extra.push([k, v]);
                 }
-                if (cat === 'backend' || t.includes('backend') || t.includes('java')) {
-                    if (['backend','framework','desarrollo web'].some(s => kl.includes(s))) { priority.push([k,v]); continue; }
-                }
-                if (cat === 'frontend' || t.includes('frontend') || t.includes('web')) {
-                    if (['ux','desarrollo web','framework'].some(s => kl.includes(s))) { priority.push([k,v]); continue; }
-                }
-                rest.push([k,v]);
             }
-            return [...priority, ...rest];
+
+            if (matched.length < 3) return [...matched, ...extra];
+            return matched;
         }
 
         function getRelevantInterests(job) {
             const cat = job.category || 'otro';
-            const ordered = [...getCVData().interests];
-            if (cat === 'data') {
-                const idx = ordered.findIndex(i => i.toLowerCase().includes('datos'));
-                if (idx > 0) { const item = ordered.splice(idx, 1)[0]; ordered.unshift(item); }
+            const t = (job.title || '').toLowerCase();
+            const all = [...getCVData().interests];
+
+            const interestRelevance = {
+                data: ['datos', 'ciencia', 'gestion'],
+                backend: ['backend', 'gestion'],
+                frontend: ['android', 'gestion'],
+                fullstack: ['backend', 'gestion'],
+            };
+
+            const relevant = interestRelevance[cat] || [];
+            const matched = [];
+            const rest = [];
+            for (const item of all) {
+                const il = item.toLowerCase();
+                if (relevant.some(r => il.includes(r)) || t.split(/\s+/).some(w => w.length > 3 && il.includes(w))) {
+                    matched.push(item);
+                } else {
+                    rest.push(item);
+                }
             }
-            if (cat === 'backend') {
-                const idx = ordered.findIndex(i => i.toLowerCase().includes('backend'));
-                if (idx > 0) { const item = ordered.splice(idx, 1)[0]; ordered.unshift(item); }
-            }
-            return ordered;
+            return [...matched, ...rest];
         }
 
         function condenseCVForReview(cvd, profileTitle) {
