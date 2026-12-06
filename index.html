@@ -2122,10 +2122,12 @@
                         <div class="ext-qa-custom">
                             <input type="text" id="extAppCustomInput" placeholder="Pega aquí la pregunta de la postulación..." onkeydown="if(event.key==='Enter')answerAppQuestion(this.value)">
                             <select id="extAppMaxChars" style="padding:6px 8px;border-radius:8px;border:1px solid #a5d6a7;font-size:12px;background:#fff;color:#2e7d32;">
-                                <option value="300">300 chars</option>
-                                <option value="500" selected>500 chars</option>
-                                <option value="1000">1000 chars</option>
-                                <option value="2000">Sin límite</option>
+                                <option value="300">300 - Computrabajo corto</option>
+                                <option value="500" selected>500 - Computrabajo</option>
+                                <option value="600">600 - Bumeran</option>
+                                <option value="1000">1000 - Indeed</option>
+                                <option value="2000">2000 - LinkedIn</option>
+                                <option value="4000">Sin límite</option>
                             </select>
                             <button onclick="answerAppQuestion(document.getElementById('extAppCustomInput').value)">Responder</button>
                         </div>
