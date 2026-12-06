@@ -3506,6 +3506,39 @@
             languages: ["Ingles intermedio", "Espanol Nativo"]
         };
 
+        function buildProfileSummary(cv) {
+            let s = `Nombre: ${cv.name}\n`;
+            if (cv.education && cv.education.length) {
+                s += 'Educacion:\n';
+                cv.education.forEach(e => { s += `- ${e.title}${e.detail ? ', ' + e.detail : ''} (${e.date})\n`; });
+            }
+            if (cv.experience && cv.experience.length) {
+                s += 'Experiencia laboral:\n';
+                cv.experience.forEach(e => {
+                    s += `- ${e.title} en ${e.company || ''} (${e.date})\n`;
+                    if (e.roles) e.roles.forEach(r => { s += `  * ${r}\n`; });
+                });
+            }
+            if (cv.extracurricular && cv.extracurricular.length) {
+                s += 'Proyectos y actividades extracurriculares:\n';
+                cv.extracurricular.forEach(e => {
+                    s += `- ${e.title}${e.company ? ' en ' + e.company : ''} (${e.date})\n`;
+                    if (e.roles) e.roles.forEach(r => { s += `  * ${r}\n`; });
+                });
+            }
+            if (cv.skills) {
+                s += 'Habilidades: ';
+                s += Object.entries(cv.skills).filter(([k,v]) => v).map(([k,v]) => `${k}: ${v}`).join(', ') + '\n';
+            }
+            if (cv.certifications && cv.certifications.length) {
+                s += 'Certificaciones: ' + cv.certifications.map(c => c.name).join(', ') + '\n';
+            }
+            if (cv.languages && cv.languages.length) {
+                s += 'Idiomas: ' + cv.languages.join(', ') + '\n';
+            }
+            return s;
+        }
+
         function getCVData() {
             try {
                 const stored = localStorage.getItem('cv_profile');
@@ -4954,6 +4987,8 @@
             </div>` + container.innerHTML;
 
             try {
+                const cvData = getCVData();
+                const profileSummary = buildProfileSummary(cvData);
                 const resp = await fetch('/api/ask-job', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
@@ -4962,7 +4997,8 @@
                         job_title: currentExternalJob.title || '',
                         job_company: currentExternalJob.company || '',
                         job_description: currentExternalJob.description || '',
-                        job_requirements: currentExternalJob.requirements || ''
+                        job_requirements: currentExternalJob.requirements || '',
+                        user_profile: profileSummary
                     })
                 });
                 const data = await resp.json();

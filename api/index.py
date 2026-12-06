@@ -1622,9 +1622,23 @@ Mejora el CV aplicando las sugerencias. Responde SOLO con el JSON:"""
                     self._json_response(500, {"success": False, "error": "GROQ_API_KEY no configurada"})
                     return
 
+                user_profile = body.get("user_profile", "")
+
                 job_context = f"Titulo: {job_title}\nEmpresa: {job_company}\nDescripcion: {job_description[:3000]}"
                 if job_requirements:
                     job_context += f"\nRequisitos: {job_requirements[:1000]}"
+
+                system_prompt = "Eres un asistente experto en analisis de ofertas laborales. Responde en español de forma clara y concisa."
+                if user_profile:
+                    system_prompt += " Tienes acceso al perfil profesional del usuario. Cuando la pregunta sea sobre compatibilidad, habilidades, experiencia o proyectos del usuario, responde basandote en su perfil. Cuando la pregunta sea sobre la oferta en si, usa la informacion de la oferta."
+                else:
+                    system_prompt += " Basate SOLO en la informacion de la oferta proporcionada. Si la informacion no esta disponible en la oferta, dilo claramente."
+                system_prompt += " No inventes datos."
+
+                user_msg = f"Oferta laboral:\n{job_context}\n\n"
+                if user_profile:
+                    user_msg += f"Perfil del usuario:\n{user_profile[:2000]}\n\n"
+                user_msg += f"Pregunta: {question}"
 
                 groq_resp = requests.post(
                     "https://api.groq.com/openai/v1/chat/completions",
@@ -1632,8 +1646,8 @@ Mejora el CV aplicando las sugerencias. Responde SOLO con el JSON:"""
                     json={
                         "model": "openai/gpt-oss-20b",
                         "messages": [
-                            {"role": "system", "content": "Eres un asistente experto en analisis de ofertas laborales. Responde en español de forma clara y concisa basandote SOLO en la informacion de la oferta proporcionada. Si la informacion no esta disponible en la oferta, dilo claramente. No inventes datos."},
-                            {"role": "user", "content": f"Oferta laboral:\n{job_context}\n\nPregunta: {question}"}
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": user_msg}
                         ],
                         "temperature": 0.3,
                         "max_tokens": 1000
