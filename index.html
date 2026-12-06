@@ -2883,14 +2883,14 @@
                 if (keywords.length === 0) keywords.push('desarrollador', 'analista');
 
                 progressFill.style.width = '30%';
-                progressFill.textContent = 'Navegador...';
-                progressText.textContent = 'Buscando en Bumeran, Indeed, Empleos Peru desde tu navegador...';
+                progressFill.textContent = 'Proxy...';
+                progressText.textContent = 'Intentando Bumeran, Indeed, Empleos Peru via proxy...';
 
-                // 3. Client-side: Bumeran + Indeed + Empleos Peru (in parallel)
+                // 3. Client-side via proxy: Bumeran + Indeed + Empleos Peru (in parallel)
                 const [bmJobs, inJobs, epJobs, serverData] = await Promise.all([
-                    scrapeClientBumeran(keywords),
-                    scrapeClientIndeed(keywords),
-                    scrapeClientEmpleosPeru(keywords),
+                    scrapeClientBumeran(keywords).catch(() => []),
+                    scrapeClientIndeed(keywords).catch(() => []),
+                    scrapeClientEmpleosPeru(keywords).catch(() => []),
                     serverPromise
                 ]);
 
@@ -2929,12 +2929,13 @@
                 }
 
                 const total = Object.values(counts).reduce((a, b) => a + b, 0);
+                const blocked = (s, n) => n > 0 ? n : '⛔ bloqueado';
                 progressText.textContent = `Encontradas ${total} ofertas\n` +
-                    `Computrabajo: ${counts.computrabajo}\n` +
-                    `Bumeran: ${counts.bumeran}\n` +
-                    `Indeed: ${counts.indeed}\n` +
-                    `LinkedIn: ${counts.linkedin}\n` +
-                    `Empleos Peru: ${counts.empleosperu}`;
+                    `✅ Computrabajo: ${counts.computrabajo}\n` +
+                    `${counts.bumeran > 0 ? '✅' : '⛔'} Bumeran: ${blocked('bumeran', counts.bumeran)}\n` +
+                    `${counts.indeed > 0 ? '✅' : '⛔'} Indeed: ${blocked('indeed', counts.indeed)}\n` +
+                    `✅ LinkedIn: ${counts.linkedin}\n` +
+                    `${counts.empleosperu > 0 ? '✅' : '⛔'} Empleos Peru: ${blocked('ep', counts.empleosperu)}`;
 
                 setTimeout(() => progressContainer.classList.remove('active'), 6000);
             } catch (error) {
