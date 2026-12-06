@@ -4945,6 +4945,9 @@
                     currentExternalJob.id = 'external_' + Date.now();
                     if (url) currentExternalJob.url = url;
 
+                    document.getElementById('extQaAnswers').innerHTML = '';
+                    document.getElementById('extAppAnswers').innerHTML = '';
+
                     const preview = document.getElementById('externalJobPreview');
                     document.getElementById('externalJobTitle').textContent = currentExternalJob.title || 'Oferta laboral';
                     document.getElementById('externalJobCompany').textContent = currentExternalJob.company ? '🏢 ' + currentExternalJob.company : '';
