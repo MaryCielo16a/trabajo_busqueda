@@ -4560,11 +4560,8 @@
                 }
             }
 
-            if (matched.length < 3) {
-                for (const [k, v] of all) {
-                    if (!matched.some(([mk]) => mk === k)) matched.push([k, v]);
-                    if (matched.length >= 4) break;
-                }
+            if (matched.length === 0) {
+                return all;
             }
             return matched;
         }
