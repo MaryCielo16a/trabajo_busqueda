@@ -1282,33 +1282,184 @@
 
         .external-cv-preview {
             background: white;
-            border-radius: 8px;
-            padding: 14px;
+            border-radius: 16px;
             margin-top: 10px;
             border: 1px solid #e0e0e0;
             display: none;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
         }
 
-        .external-cv-preview h4 {
+        .ext-preview-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px 24px;
+        }
+
+        .ext-preview-header h2 {
+            font-size: 18px;
             margin: 0 0 6px;
-            color: #1a1a2e;
         }
 
-        .external-cv-preview p {
-            margin: 0;
-            font-size: 12px;
-            color: #666;
-            line-height: 1.4;
+        .ext-preview-meta {
+            display: flex;
+            gap: 16px;
+            font-size: 13px;
+            opacity: 0.9;
         }
 
-        .external-cv-preview .tag {
+        .ext-preview-body {
+            padding: 20px 24px;
+        }
+
+        .ext-preview-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 16px;
+        }
+
+        .ext-preview-tags .tag {
             display: inline-block;
             background: #e8f5e9;
             color: #2e7d32;
-            padding: 2px 8px;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+
+        .ext-preview-section {
+            margin-bottom: 16px;
+        }
+
+        .ext-preview-section h3 {
+            font-size: 15px;
+            color: #333;
+            margin: 0 0 8px;
+            padding-bottom: 4px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .ext-preview-section pre {
+            font-size: 13px;
+            color: #555;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-break: break-word;
+            font-family: inherit;
+            margin: 0;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .ext-preview-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+            padding-top: 10px;
+        }
+
+        .ext-preview-actions a, .ext-preview-actions button {
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: none;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            text-align: center;
+        }
+
+        .ext-preview-actions a:first-child { background: #667eea; color: white; }
+        .ext-preview-actions button { background: #43a047; color: white; }
+        .ext-preview-actions a:last-child { background: #ff9800; color: white; }
+
+        .ext-qa-section {
+            border-top: 2px solid #f0f0f0;
+            padding-top: 16px;
+        }
+
+        .ext-qa-section > h3 {
+            font-size: 16px;
+            color: #333;
+            margin: 0 0 12px;
+        }
+
+        .ext-qa-preset-btns {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .ext-qa-preset-btns button {
+            background: #f0f4ff;
+            border: 1px solid #d0d8f0;
+            color: #4a5568;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .ext-qa-preset-btns button:hover {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        .ext-qa-custom {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .ext-qa-custom input {
+            flex: 1;
+            padding: 10px 14px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+
+        .ext-qa-custom button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .ext-qa-answer-card {
+            background: #f8f9ff;
             border-radius: 10px;
-            font-size: 11px;
-            margin: 4px 4px 0 0;
+            padding: 14px;
+            margin-bottom: 10px;
+            border-left: 3px solid #667eea;
+        }
+
+        .ext-qa-answer-card .qa-question {
+            font-weight: 600;
+            color: #333;
+            font-size: 13px;
+            margin-bottom: 6px;
+        }
+
+        .ext-qa-answer-card .qa-answer {
+            color: #555;
+            font-size: 13px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+        }
+
+        .ext-qa-answer-card .qa-loading {
+            color: #999;
+            font-style: italic;
         }
 
         .quick-fill {
@@ -1897,14 +2048,45 @@
             </div>
 
             <div class="external-cv-preview" id="externalJobPreview">
-                <h4 id="externalJobTitle">-</h4>
-                <p id="externalJobCompany" style="font-weight:600;color:#333;margin-bottom:4px;"></p>
-                <p id="externalJobDesc"></p>
-                <div id="externalJobTags" style="margin-top:6px;"></div>
-                <div style="margin-top:12px;text-align:center;">
-                    <button class="btn-generate-external" onclick="generateCVFromExternal()" style="font-size:16px;padding:14px 32px;">
-                        📄 Generar mi CV para esta oferta
-                    </button>
+                <div class="ext-preview-header">
+                    <h2 id="externalJobTitle">-</h2>
+                    <div class="ext-preview-meta">
+                        <span id="externalJobCompany"></span>
+                        <span id="externalJobSource"></span>
+                    </div>
+                </div>
+                <div class="ext-preview-body">
+                    <div class="ext-preview-tags" id="externalJobTags"></div>
+                    <div class="ext-preview-section">
+                        <h3>Descripcion del puesto</h3>
+                        <pre id="externalJobDesc"></pre>
+                    </div>
+                    <div class="ext-preview-section" id="externalJobReqSection" style="display:none;">
+                        <h3>Requisitos</h3>
+                        <pre id="externalJobReqs"></pre>
+                    </div>
+                    <div class="ext-preview-actions">
+                        <a id="extBtnViewSite" href="#" target="_blank" style="display:none;">🌐 Ver oferta original</a>
+                        <button onclick="generateCVFromExternal()">📄 Generar CV</button>
+                        <a id="extBtnApply" href="#" target="_blank" style="display:none;">🚀 Postular</a>
+                    </div>
+
+                    <div class="ext-qa-section">
+                        <h3>🤖 Preguntas sobre la oferta</h3>
+                        <div class="ext-qa-preset-btns" id="extQaPresetBtns">
+                            <button onclick="askJobQuestion('¿Qué habilidades específicas buscan?')">🎯 Habilidades requeridas</button>
+                            <button onclick="askJobQuestion('¿Cuál es el nivel de experiencia requerido?')">📊 Nivel de experiencia</button>
+                            <button onclick="askJobQuestion('¿Qué beneficios ofrece el puesto?')">🎁 Beneficios</button>
+                            <button onclick="askJobQuestion('¿Es compatible con trabajo remoto?')">🏠 Trabajo remoto</button>
+                            <button onclick="askJobQuestion('¿Qué tecnologías o herramientas mencionan?')">💻 Tecnologías</button>
+                            <button onclick="askJobQuestion('Resume la oferta en 3 puntos clave')">📋 Resumen rápido</button>
+                        </div>
+                        <div class="ext-qa-custom">
+                            <input type="text" id="extQaCustomInput" placeholder="Escribe tu pregunta sobre esta oferta..." onkeydown="if(event.key==='Enter')askJobQuestion(this.value)">
+                            <button onclick="askJobQuestion(document.getElementById('extQaCustomInput').value)">Preguntar</button>
+                        </div>
+                        <div class="ext-qa-answers" id="extQaAnswers"></div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -4694,10 +4876,19 @@
 
                     const preview = document.getElementById('externalJobPreview');
                     document.getElementById('externalJobTitle').textContent = currentExternalJob.title || 'Oferta laboral';
-                    document.getElementById('externalJobCompany').textContent = currentExternalJob.company || '';
+                    document.getElementById('externalJobCompany').textContent = currentExternalJob.company ? '🏢 ' + currentExternalJob.company : '';
+                    document.getElementById('externalJobSource').textContent = '🌐 ' + (currentExternalJob.source || 'Externo').toUpperCase();
 
                     const desc = currentExternalJob.description || '';
-                    document.getElementById('externalJobDesc').textContent = desc.substring(0, 300) + (desc.length > 300 ? '...' : '');
+                    document.getElementById('externalJobDesc').textContent = desc;
+
+                    const reqSection = document.getElementById('externalJobReqSection');
+                    if (currentExternalJob.requirements) {
+                        document.getElementById('externalJobReqs').textContent = currentExternalJob.requirements;
+                        reqSection.style.display = 'block';
+                    } else {
+                        reqSection.style.display = 'none';
+                    }
 
                     const tagsDiv = document.getElementById('externalJobTags');
                     tagsDiv.innerHTML = '';
@@ -4710,7 +4901,21 @@
                     if (currentExternalJob.location) {
                         tagsDiv.innerHTML += `<span class="tag">📍 ${currentExternalJob.location}</span>`;
                     }
-                    tagsDiv.innerHTML += `<span class="tag">🌐 ${currentExternalJob.source}</span>`;
+
+                    const viewBtn = document.getElementById('extBtnViewSite');
+                    const applyBtn = document.getElementById('extBtnApply');
+                    if (url) {
+                        viewBtn.href = url;
+                        viewBtn.style.display = 'inline-block';
+                        applyBtn.href = url;
+                        applyBtn.style.display = 'inline-block';
+                    } else {
+                        viewBtn.style.display = 'none';
+                        applyBtn.style.display = 'none';
+                    }
+
+                    document.getElementById('extQaAnswers').innerHTML = '';
+                    document.getElementById('extQaCustomInput').value = '';
 
                     preview.style.display = 'block';
                 } else {
@@ -4730,6 +4935,54 @@
                 return;
             }
             generateCVFromJob(currentExternalJob);
+        }
+
+        async function askJobQuestion(question) {
+            if (!question || !question.trim()) return;
+            if (!currentExternalJob) {
+                alert('Primero analiza una oferta laboral');
+                return;
+            }
+            question = question.trim();
+            document.getElementById('extQaCustomInput').value = '';
+
+            const container = document.getElementById('extQaAnswers');
+            const cardId = 'qa_' + Date.now();
+            container.innerHTML = `<div class="ext-qa-answer-card" id="${cardId}">
+                <div class="qa-question">❓ ${escapeHtml(question)}</div>
+                <div class="qa-answer qa-loading">⏳ Pensando...</div>
+            </div>` + container.innerHTML;
+
+            try {
+                const resp = await fetch('/api/ask-job', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        question: question,
+                        job_title: currentExternalJob.title || '',
+                        job_company: currentExternalJob.company || '',
+                        job_description: currentExternalJob.description || '',
+                        job_requirements: currentExternalJob.requirements || ''
+                    })
+                });
+                const data = await resp.json();
+                const card = document.getElementById(cardId);
+                if (card) {
+                    const ansDiv = card.querySelector('.qa-answer');
+                    if (data.success) {
+                        ansDiv.className = 'qa-answer';
+                        ansDiv.textContent = data.answer;
+                    } else {
+                        ansDiv.className = 'qa-answer';
+                        ansDiv.textContent = '❌ ' + (data.error || 'Error al responder');
+                    }
+                }
+            } catch(e) {
+                const card = document.getElementById(cardId);
+                if (card) {
+                    card.querySelector('.qa-answer').textContent = '❌ Error de conexión: ' + e.message;
+                }
+            }
         }
 
         function generateCVFromJob(job) {

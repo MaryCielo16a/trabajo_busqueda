@@ -1694,6 +1694,52 @@ Mejora el CV aplicando las sugerencias. Responde SOLO con el JSON:"""
             except Exception as e:
                 self._json_response(500, {"success": False, "error": str(e)})
 
+        elif path == "/api/ask-job":
+            try:
+                content_length = int(self.headers.get("Content-Length", 0))
+                body = json.loads(self.rfile.read(content_length)) if content_length else {}
+                question = body.get("question", "").strip()
+                job_title = body.get("job_title", "")
+                job_company = body.get("job_company", "")
+                job_description = body.get("job_description", "")
+                job_requirements = body.get("job_requirements", "")
+
+                if not question:
+                    self._json_response(400, {"success": False, "error": "Pregunta requerida"})
+                    return
+
+                groq_key = os.environ.get("GROQ_API_KEY", "")
+                if not groq_key:
+                    self._json_response(500, {"success": False, "error": "GROQ_API_KEY no configurada"})
+                    return
+
+                job_context = f"Titulo: {job_title}\nEmpresa: {job_company}\nDescripcion: {job_description[:3000]}"
+                if job_requirements:
+                    job_context += f"\nRequisitos: {job_requirements[:1000]}"
+
+                groq_resp = requests.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
+                    json={
+                        "model": "openai/gpt-oss-20b",
+                        "messages": [
+                            {"role": "system", "content": "Eres un asistente experto en analisis de ofertas laborales. Responde en español de forma clara y concisa basandote SOLO en la informacion de la oferta proporcionada. Si la informacion no esta disponible en la oferta, dilo claramente. No inventes datos."},
+                            {"role": "user", "content": f"Oferta laboral:\n{job_context}\n\nPregunta: {question}"}
+                        ],
+                        "temperature": 0.3,
+                        "max_tokens": 1000
+                    },
+                    timeout=30
+                )
+
+                if groq_resp.status_code == 200:
+                    answer = groq_resp.json()["choices"][0]["message"]["content"]
+                    self._json_response(200, {"success": True, "answer": answer})
+                else:
+                    self._json_response(500, {"success": False, "error": f"Error de IA: {groq_resp.status_code}"})
+            except Exception as e:
+                self._json_response(500, {"success": False, "error": str(e)})
+
         elif path == "/api/extract-job":
             try:
                 content_length = int(self.headers.get("Content-Length", 0))
@@ -1709,6 +1755,7 @@ Mejora el CV aplicando las sugerencias. Responde SOLO con el JSON:"""
                     "title": "",
                     "company": "",
                     "description": "",
+                    "requirements": "",
                     "location": "",
                     "is_remote": False,
                     "category": "otro",
@@ -1763,6 +1810,17 @@ Mejora el CV aplicando las sugerencias. Responde SOLO con el JSON:"""
                         main = soup.find("main") or soup.find("body")
                         if main:
                             job_data["description"] = main.get_text(separator="\n", strip=True)[:4000]
+
+                    # Extract requirements
+                    req_el = soup.find(string=lambda s: s and any(w in s.lower() for w in ["requisitos", "requirements", "perfil requerido", "requerimientos", "competencias"]))
+                    if req_el:
+                        parent = req_el.find_parent()
+                        if parent:
+                            next_sib = parent.find_next_sibling()
+                            if next_sib:
+                                job_data["requirements"] = next_sib.get_text(separator="\n", strip=True)[:2000]
+                            else:
+                                job_data["requirements"] = parent.get_text(separator="\n", strip=True)[:2000]
 
                     # Extract location
                     loc_el = soup.find(string=lambda s: s and any(w in s.lower() for w in ["ubicación", "ubicacion", "location", "sede", "lugar"]))
