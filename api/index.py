@@ -1438,6 +1438,63 @@ Oferta laboral:
             except Exception as e:
                 self._json_response(500, {"success": False, "error": str(e)})
 
+        elif path == "/api/translate-cv":
+            try:
+                content_length = int(self.headers.get("Content-Length", 0))
+                body = json.loads(self.rfile.read(content_length)) if content_length else {}
+                html_content = body.get("html", "")
+                if not html_content:
+                    self._json_response(400, {"success": False, "error": "No HTML provided"})
+                    return
+
+                groq_key = os.environ.get("GROQ_API_KEY", "")
+                if not groq_key:
+                    self._json_response(200, {"success": False, "error": "GROQ_API_KEY not configured"})
+                    return
+
+                html_content = html_content[:6000]
+
+                system_prompt = """You are a professional CV/resume translator. Translate the CV content from Spanish to professional English.
+
+Rules:
+- Translate ALL text content to English (names of people stay the same)
+- Keep ALL HTML tags, classes, styles and structure EXACTLY as they are
+- Use professional resume language (e.g. "Egresada" -> "Graduate", "Practicante" -> "Intern")
+- Section titles: "Formacion Academica" -> "Education", "Certificaciones" -> "Certifications", "Experiencia Laboral" -> "Work Experience", "Actividades Extracurriculares" -> "Extracurricular Activities", "Habilidades" -> "Skills", "Intereses e Idiomas" -> "Interests & Languages", "Formacion Complementaria" -> "Additional Training"
+- Job titles and roles should sound natural in English
+- Keep dates, URLs, emails, phone numbers unchanged
+- "Ingenieria de Sistemas de Informacion" -> "Information Systems Engineering"
+- Return ONLY the translated HTML, no explanations"""
+
+                resp = requests.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {groq_key}",
+                        "Content-Type": "application/json"
+                    },
+                    json={
+                        "model": "openai/gpt-oss-20b",
+                        "messages": [
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": f"Translate this CV HTML to English:\n\n{html_content}"}
+                        ],
+                        "temperature": 0.2,
+                        "max_tokens": 4000
+                    },
+                    timeout=30
+                )
+
+                if resp.status_code == 200:
+                    translated = resp.json()["choices"][0]["message"]["content"].strip()
+                    translated = translated.replace("```html", "").replace("```", "").strip()
+                    self._json_response(200, {"success": True, "html": translated})
+                elif resp.status_code == 429:
+                    self._json_response(200, {"success": False, "error": "Rate limit. Try again in a minute."})
+                else:
+                    self._json_response(200, {"success": False, "error": f"Groq API error: {resp.status_code}"})
+            except Exception as e:
+                self._json_response(500, {"success": False, "error": str(e)})
+
         elif path == "/api/register":
             try:
                 content_length = int(self.headers.get("Content-Length", 0))

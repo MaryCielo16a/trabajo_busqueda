@@ -4892,6 +4892,7 @@ body { font-family: Calibri, 'Segoe UI', Arial, sans-serif; font-size: 10.5pt; c
 <div class="no-print">
     <button onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
     ${aiReview ? '' : '<button id="reviewBtn" onclick="requestReview()">🤖 Revisar CV con IA</button>'}
+    <button id="translateBtn" onclick="translateToEnglish()">🌐 Traducir a Inglés</button>
     <p>CV adaptado para: <b>${escapeHtml(job.title)}</b> en <b>${escapeHtml(job.company || 'Empresa')}</b>
     ${aiReview ? '<span class="review-ai-tag">✨ Optimizado con IA</span>' : ''}</p>
     <div id="reviewPanel" style="${aiReview ? '' : 'display:none;'}">
@@ -5020,6 +5021,42 @@ function toggleReviewDetails() {
     reviewExpanded = !reviewExpanded;
     var d = document.getElementById('reviewDetails');
     if (d) d.style.display = reviewExpanded ? 'block' : 'none';
+}
+
+function translateToEnglish() {
+    var btn = document.getElementById('translateBtn');
+    btn.disabled = true; btn.textContent = 'Traduciendo...';
+    var cvBody = document.querySelector('body');
+    var sections = cvBody.querySelectorAll('.cv-name, .cv-title, .cv-contact, .cv-summary, .cv-section');
+    var htmlParts = [];
+    sections.forEach(function(el) { htmlParts.push(el.outerHTML); });
+    var cvHtml = htmlParts.join('\\n');
+
+    fetch('/api/translate-cv', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ html: cvHtml })
+    }).then(function(r) { return r.json(); }).then(function(data) {
+        if (data.success && data.html) {
+            var container = document.createElement('div');
+            container.innerHTML = data.html;
+            sections.forEach(function(el) { el.remove(); });
+            var noprint = document.querySelector('.no-print');
+            var refNode = noprint.nextSibling;
+            while (container.firstChild) {
+                cvBody.insertBefore(container.firstChild, refNode);
+            }
+            btn.textContent = '✅ Traducido a Inglés';
+            btn.onclick = null;
+            document.title = document.title.replace('CV -', 'Resume -');
+        } else {
+            alert('Error: ' + (data.error || 'Translation failed'));
+            btn.disabled = false; btn.textContent = '🌐 Traducir a Inglés';
+        }
+    }).catch(function(e) {
+        alert('Error de conexión: ' + e.message);
+        btn.disabled = false; btn.textContent = '🌐 Traducir a Inglés';
+    });
 }
 
 function requestReview() {
