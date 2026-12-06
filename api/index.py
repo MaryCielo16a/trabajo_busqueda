@@ -6,7 +6,6 @@ Configured for Peru job market. Includes editable filters.
 import json
 import hashlib
 import os
-import sqlite3
 import time
 import smtplib
 import secrets
@@ -24,7 +23,6 @@ except ImportError:
     cloudscraper = None
 
 # ---- CONFIG ----
-DB_PATH = "/tmp/jobs.db"
 DEFAULT_KEYWORDS = "frontend remoto,react remoto,desarrollador junior,analista de datos,javascript remoto"
 
 COMPUTRABAJO_BASE_URL = "https://www.computrabajo.com.pe"
@@ -82,191 +80,121 @@ PERU_CITIES = ["lima", "arequipa", "trujillo", "cusco", "piura", "chiclayo", "hu
 REMOTE_WORDS = ["remoto", "remote", "home office", "teletrabajo", "virtual", "trabajo desde casa", "work from home", "hibrido", "híbrido"]
 
 
-# ---- DATABASE ----
+# ---- DATABASE (Supabase REST API) ----
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
+SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "")
+
+def sb_headers():
+    return {
+        "apikey": SUPABASE_KEY,
+        "Authorization": f"Bearer {SUPABASE_KEY}",
+        "Content-Type": "application/json",
+        "Prefer": "return=representation",
+    }
+
+def sb_get(table, params=""):
+    r = requests.get(f"{SUPABASE_URL}/rest/v1/{table}?{params}", headers=sb_headers(), timeout=10)
+    return r.json() if r.status_code == 200 else []
+
+def sb_post(table, data):
+    h = sb_headers()
+    h["Prefer"] = "return=representation,resolution=ignore-duplicates"
+    r = requests.post(f"{SUPABASE_URL}/rest/v1/{table}", headers=h, json=data, timeout=10)
+    return r.status_code in (200, 201), r
+
+def sb_patch(table, params, data):
+    r = requests.patch(f"{SUPABASE_URL}/rest/v1/{table}?{params}", headers=sb_headers(), json=data, timeout=10)
+    return r.status_code == 200 or r.status_code == 204
+
+def sb_delete(table, params):
+    r = requests.delete(f"{SUPABASE_URL}/rest/v1/{table}?{params}", headers=sb_headers(), timeout=10)
+    return r.status_code in (200, 204)
+
+def sb_head(table, params=""):
+    h = sb_headers()
+    h["Prefer"] = "count=exact"
+    r = requests.get(f"{SUPABASE_URL}/rest/v1/{table}?{params}&select=id&limit=0", headers=h, timeout=10)
+    count_header = r.headers.get("content-range", "")
+    if "/" in count_header:
+        try:
+            return int(count_header.split("/")[1])
+        except (ValueError, IndexError):
+            return 0
+    return 0
+
 def init_db():
-    conn = sqlite3.connect(DB_PATH)
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS jobs (
-            id TEXT PRIMARY KEY,
-            title TEXT NOT NULL,
-            company TEXT NOT NULL,
-            location TEXT,
-            salary TEXT,
-            description TEXT,
-            url TEXT UNIQUE NOT NULL,
-            source TEXT,
-            posted_date TEXT,
-            scraped_date TEXT,
-            is_remote INTEGER DEFAULT 0,
-            required_experience TEXT
-        )
-    """)
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS filters (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            keyword TEXT NOT NULL UNIQUE,
-            active INTEGER DEFAULT 1,
-            created_date TEXT
-        )
-    """)
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS settings (
-            key TEXT PRIMARY KEY,
-            value TEXT
-        )
-    """)
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            email TEXT UNIQUE NOT NULL,
-            password_hash TEXT NOT NULL,
-            token TEXT UNIQUE,
-            cv_profile TEXT,
-            created_date TEXT,
-            last_login TEXT
-        )
-    """)
-    existing = conn.execute("SELECT COUNT(*) FROM filters").fetchone()[0]
-    if existing == 0:
-        for kw in DEFAULT_KEYWORDS.split(","):
-            kw = kw.strip()
-            if kw:
-                conn.execute(
-                    "INSERT OR IGNORE INTO filters (keyword, active, created_date) VALUES (?, 1, ?)",
-                    (kw, datetime.now().isoformat())
-                )
-        conn.execute(
-            "INSERT OR IGNORE INTO settings (key, value) VALUES ('remote_only', 'true')"
-        )
-    conn.commit()
-    conn.close()
+    pass
 
 
 def get_jobs(limit=50, remote_only=True):
-    init_db()
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-
+    params = f"select=*&order=scraped_date.desc&limit={limit}"
     if remote_only:
-        rows = conn.execute(
-            "SELECT * FROM jobs WHERE is_remote = 1 ORDER BY scraped_date DESC LIMIT ?",
-            (limit,)
-        ).fetchall()
-    else:
-        rows = conn.execute(
-            "SELECT * FROM jobs ORDER BY scraped_date DESC LIMIT ?",
-            (limit,)
-        ).fetchall()
-
-    conn.close()
-    return [dict(r) for r in rows]
+        params += "&is_remote=eq.true"
+    return sb_get("jobs", params)
 
 
 def get_stats():
-    init_db()
-    conn = sqlite3.connect(DB_PATH)
-    total = conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
-    remote = conn.execute("SELECT COUNT(*) FROM jobs WHERE is_remote = 1").fetchone()[0]
-
+    total = sb_head("jobs")
+    remote = sb_head("jobs", "is_remote=eq.true")
     by_source = {}
     for source in ["computrabajo", "bumeran", "indeed", "linkedin", "empleosperu"]:
-        count = conn.execute("SELECT COUNT(*) FROM jobs WHERE source = ?", (source,)).fetchone()[0]
-        by_source[source] = count
-
-    conn.close()
+        by_source[source] = sb_head("jobs", f"source=eq.{source}")
     return {"total_jobs": total, "remote_jobs": remote, "by_source": by_source}
 
 
 def save_job(job_data):
-    init_db()
-    conn = sqlite3.connect(DB_PATH)
-    try:
-        conn.execute("""
-            INSERT OR IGNORE INTO jobs (id, title, company, location, salary, url, source, is_remote, scraped_date, posted_date)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            job_data["id"],
-            job_data["title"],
-            job_data["company"],
-            job_data.get("location", ""),
-            job_data.get("salary", ""),
-            job_data["url"],
-            job_data["source"],
-            1 if job_data.get("is_remote") else 0,
-            datetime.now().isoformat(),
-            job_data.get("posted_date", datetime.now().isoformat()),
-        ))
-        conn.commit()
-        added = conn.total_changes
-    except Exception:
-        added = 0
-    finally:
-        conn.close()
-    return added
+    data = {
+        "id": job_data["id"],
+        "title": job_data["title"],
+        "company": job_data["company"],
+        "location": job_data.get("location", ""),
+        "salary": job_data.get("salary", ""),
+        "url": job_data["url"],
+        "source": job_data["source"],
+        "is_remote": bool(job_data.get("is_remote")),
+        "scraped_date": datetime.now().isoformat(),
+        "posted_date": job_data.get("posted_date", datetime.now().isoformat()),
+    }
+    ok, _ = sb_post("jobs", data)
+    return 1 if ok else 0
 
 
 def get_active_keywords():
-    init_db()
-    conn = sqlite3.connect(DB_PATH)
-    rows = conn.execute("SELECT keyword FROM filters WHERE active = 1").fetchall()
-    conn.close()
+    rows = sb_get("filters", "select=keyword&active=eq.true")
     if rows:
-        return [r[0] for r in rows]
+        return [r["keyword"] for r in rows]
     return [k.strip() for k in DEFAULT_KEYWORDS.split(",") if k.strip()]
 
 
 def get_all_filters():
-    init_db()
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    rows = conn.execute("SELECT * FROM filters ORDER BY id").fetchall()
-    remote_only = conn.execute("SELECT value FROM settings WHERE key = 'remote_only'").fetchone()
-    conn.close()
-    return {
-        "filters": [dict(r) for r in rows],
-        "remote_only": remote_only[0] == "true" if remote_only else True,
-    }
+    rows = sb_get("filters", "select=*&order=id")
+    remote_row = sb_get("settings", "select=value&key=eq.remote_only")
+    remote_only = remote_row[0]["value"] == "true" if remote_row else True
+    return {"filters": rows, "remote_only": remote_only}
 
 
 def add_filter(keyword):
-    init_db()
-    conn = sqlite3.connect(DB_PATH)
-    try:
-        conn.execute(
-            "INSERT INTO filters (keyword, active, created_date) VALUES (?, 1, ?)",
-            (keyword.strip().lower(), datetime.now().isoformat())
-        )
-        conn.commit()
-        result = True
-    except sqlite3.IntegrityError:
-        result = False
-    conn.close()
-    return result
+    ok, r = sb_post("filters", {
+        "keyword": keyword.strip().lower(),
+        "active": True,
+        "created_date": datetime.now().isoformat()
+    })
+    return ok
 
 
 def remove_filter(keyword):
-    init_db()
-    conn = sqlite3.connect(DB_PATH)
-    conn.execute("DELETE FROM filters WHERE keyword = ?", (keyword.strip().lower(),))
-    conn.commit()
-    conn.close()
+    sb_delete("filters", f"keyword=eq.{quote(keyword.strip().lower())}")
 
 
 def toggle_filter(keyword, active):
-    init_db()
-    conn = sqlite3.connect(DB_PATH)
-    conn.execute("UPDATE filters SET active = ? WHERE keyword = ?", (1 if active else 0, keyword.strip().lower()))
-    conn.commit()
-    conn.close()
+    sb_patch("filters", f"keyword=eq.{quote(keyword.strip().lower())}", {"active": active})
 
 
 def set_remote_only(value):
-    init_db()
-    conn = sqlite3.connect(DB_PATH)
-    conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('remote_only', ?)", ("true" if value else "false",))
-    conn.commit()
-    conn.close()
+    h = sb_headers()
+    h["Prefer"] = "return=representation,resolution=merge-duplicates"
+    requests.post(f"{SUPABASE_URL}/rest/v1/settings", headers=h,
+                  json={"key": "remote_only", "value": "true" if value else "false"}, timeout=10)
 
 
 def hash_password(password):
@@ -274,68 +202,51 @@ def hash_password(password):
 
 
 def register_user(name, email, password):
-    init_db()
-    conn = sqlite3.connect(DB_PATH)
-    try:
-        token = secrets.token_hex(32)
-        conn.execute(
-            "INSERT INTO users (name, email, password_hash, token, created_date, last_login) VALUES (?, ?, ?, ?, ?, ?)",
-            (name.strip(), email.strip().lower(), hash_password(password), token, datetime.now().isoformat(), datetime.now().isoformat())
-        )
-        conn.commit()
-        user = conn.execute("SELECT id, name, email, token FROM users WHERE email = ?", (email.strip().lower(),)).fetchone()
-        conn.close()
-        return {"id": user[0], "name": user[1], "email": user[2], "token": user[3]}
-    except sqlite3.IntegrityError:
-        conn.close()
+    token = secrets.token_hex(32)
+    ok, r = sb_post("users", {
+        "name": name.strip(),
+        "email": email.strip().lower(),
+        "password_hash": hash_password(password),
+        "token": token,
+        "created_date": datetime.now().isoformat(),
+        "last_login": datetime.now().isoformat()
+    })
+    if not ok:
         return None
+    data = r.json()
+    if data:
+        u = data[0]
+        return {"id": u["id"], "name": u["name"], "email": u["email"], "token": u["token"]}
+    return None
 
 
 def login_user(email, password):
-    init_db()
-    conn = sqlite3.connect(DB_PATH)
-    row = conn.execute("SELECT id, name, email, password_hash, token FROM users WHERE email = ?", (email.strip().lower(),)).fetchone()
-    if not row or row[3] != hash_password(password):
-        conn.close()
+    rows = sb_get("users", f"select=id,name,email,password_hash,token&email=eq.{email.strip().lower()}")
+    if not rows:
+        return None
+    row = rows[0]
+    if row["password_hash"] != hash_password(password):
         return None
     token = secrets.token_hex(32)
-    conn.execute("UPDATE users SET token = ?, last_login = ? WHERE id = ?", (token, datetime.now().isoformat(), row[0]))
-    conn.commit()
-    conn.close()
-    return {"id": row[0], "name": row[1], "email": row[2], "token": token}
+    sb_patch("users", f"id=eq.{row['id']}", {"token": token, "last_login": datetime.now().isoformat()})
+    return {"id": row["id"], "name": row["name"], "email": row["email"], "token": token}
 
 
 def get_user_by_token(token):
     if not token:
         return None
-    init_db()
-    conn = sqlite3.connect(DB_PATH)
-    row = conn.execute("SELECT id, name, email, token, cv_profile FROM users WHERE token = ?", (token,)).fetchone()
-    conn.close()
-    if not row:
+    rows = sb_get("users", f"select=id,name,email,token,cv_profile&token=eq.{token}")
+    if not rows:
         return None
-    return {"id": row[0], "name": row[1], "email": row[2], "token": row[3], "cv_profile": row[4]}
+    return rows[0]
 
 
 def save_user_profile(token, cv_profile_json):
-    init_db()
-    conn = sqlite3.connect(DB_PATH)
-    conn.execute("UPDATE users SET cv_profile = ? WHERE token = ?", (cv_profile_json, token))
-    conn.commit()
-    conn.close()
+    sb_patch("users", f"token=eq.{token}", {"cv_profile": cv_profile_json})
 
 
 def update_user_info(token, name, email):
-    init_db()
-    conn = sqlite3.connect(DB_PATH)
-    try:
-        conn.execute("UPDATE users SET name = ?, email = ? WHERE token = ?", (name.strip(), email.strip().lower(), token))
-        conn.commit()
-        conn.close()
-        return True
-    except sqlite3.IntegrityError:
-        conn.close()
-        return False
+    return sb_patch("users", f"token=eq.{token}", {"name": name.strip(), "email": email.strip().lower()})
 
 
 def verify_google_token(id_token):
@@ -360,25 +271,27 @@ def verify_google_token(id_token):
 
 
 def google_auth_user(google_info):
-    init_db()
-    conn = sqlite3.connect(DB_PATH)
     email = google_info["email"].lower()
-    row = conn.execute("SELECT id, name, email, token FROM users WHERE email = ?", (email,)).fetchone()
+    rows = sb_get("users", f"select=id,name,email,token&email=eq.{email}")
     token = secrets.token_hex(32)
-    if row:
-        conn.execute("UPDATE users SET token = ?, last_login = ? WHERE id = ?", (token, datetime.now().isoformat(), row[0]))
-        conn.commit()
-        conn.close()
-        return {"id": row[0], "name": row[1], "email": row[2], "token": token}
+    if rows:
+        row = rows[0]
+        sb_patch("users", f"id=eq.{row['id']}", {"token": token, "last_login": datetime.now().isoformat()})
+        return {"id": row["id"], "name": row["name"], "email": row["email"], "token": token}
     else:
-        conn.execute(
-            "INSERT INTO users (name, email, password_hash, token, created_date, last_login) VALUES (?, ?, ?, ?, ?, ?)",
-            (google_info["name"], email, "google_oauth", token, datetime.now().isoformat(), datetime.now().isoformat())
-        )
-        conn.commit()
-        user = conn.execute("SELECT id, name, email, token FROM users WHERE email = ?", (email,)).fetchone()
-        conn.close()
-        return {"id": user[0], "name": user[1], "email": user[2], "token": user[3]}
+        ok, r = sb_post("users", {
+            "name": google_info["name"],
+            "email": email,
+            "password_hash": "google_oauth",
+            "token": token,
+            "created_date": datetime.now().isoformat(),
+            "last_login": datetime.now().isoformat()
+        })
+        if ok:
+            data = r.json()
+            u = data[0]
+            return {"id": u["id"], "name": u["name"], "email": u["email"], "token": u["token"]}
+        return None
 
 
 def classify_job(title):
@@ -1058,11 +971,7 @@ class handler(BaseHTTPRequestHandler):
 
         elif path == "/api/clear":
             try:
-                init_db()
-                conn = sqlite3.connect(DB_PATH)
-                conn.execute("DELETE FROM jobs")
-                conn.commit()
-                conn.close()
+                sb_delete("jobs", "id=not.is.null")
                 self._json_response(200, {"success": True, "message": "Database cleared"})
             except Exception as e:
                 self._json_response(500, {"success": False, "error": str(e)})
@@ -1862,11 +1771,7 @@ Mejora el CV aplicando las sugerencias. Responde SOLO con el JSON:"""
 
         if path == "/api/jobs":
             try:
-                init_db()
-                conn = sqlite3.connect(DB_PATH)
-                conn.execute("DELETE FROM jobs")
-                conn.commit()
-                conn.close()
+                sb_delete("jobs", "id=not.is.null")
                 self._json_response(200, {"success": True, "message": "Database cleared"})
             except Exception as e:
                 self._json_response(500, {"success": False, "error": str(e)})
