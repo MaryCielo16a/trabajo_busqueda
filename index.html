@@ -2121,6 +2121,12 @@
                         </div>
                         <div class="ext-qa-custom">
                             <input type="text" id="extAppCustomInput" placeholder="Pega aquí la pregunta de la postulación..." onkeydown="if(event.key==='Enter')answerAppQuestion(this.value)">
+                            <select id="extAppMaxChars" style="padding:6px 8px;border-radius:8px;border:1px solid #a5d6a7;font-size:12px;background:#fff;color:#2e7d32;">
+                                <option value="300">300 chars</option>
+                                <option value="500" selected>500 chars</option>
+                                <option value="1000">1000 chars</option>
+                                <option value="2000">Sin límite</option>
+                            </select>
                             <button onclick="answerAppQuestion(document.getElementById('extAppCustomInput').value)">Responder</button>
                         </div>
                         <div class="ext-qa-answers" id="extAppAnswers"></div>
@@ -5082,6 +5088,7 @@
             try {
                 const cvData = getCVData();
                 const profileSummary = buildProfileSummary(cvData);
+                const maxChars = parseInt(document.getElementById('extAppMaxChars').value) || 500;
                 const resp = await fetch('/api/ask-job', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
@@ -5092,7 +5099,8 @@
                         job_description: currentExternalJob.description || '',
                         job_requirements: currentExternalJob.requirements || '',
                         user_profile: profileSummary,
-                        mode: 'application'
+                        mode: 'application',
+                        max_chars: maxChars
                     })
                 });
                 const data = await resp.json();
@@ -5101,7 +5109,12 @@
                     const ansDiv = card.querySelector('.qa-answer');
                     if (data.success) {
                         ansDiv.className = 'qa-answer';
-                        ansDiv.textContent = data.answer;
+                        const charCount = data.answer.length;
+                        const countColor = charCount <= maxChars ? '#2e7d32' : '#d32f2f';
+                        ansDiv.innerHTML = escapeHtml(data.answer).replace(/\n/g, '<br>') +
+                            '<div style="text-align:right;font-size:11px;color:' + countColor + ';margin-top:6px;cursor:pointer;" ' +
+                            'onclick="const t=this.parentElement.innerText.replace(/\\d+\\/\\d+ caracteres.*/,\\'\\').trim();navigator.clipboard.writeText(t);this.textContent=\\'✅ Copiado!\\';setTimeout(()=>this.textContent=\\'' + charCount + '/' + maxChars + ' caracteres — click para copiar\\',1500)">' +
+                            charCount + '/' + maxChars + ' caracteres — click para copiar</div>';
                     } else {
                         ansDiv.className = 'qa-answer';
                         ansDiv.textContent = '❌ ' + (data.error || 'Error al responder');

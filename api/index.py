@@ -1629,18 +1629,22 @@ Mejora el CV aplicando las sugerencias. Responde SOLO con el JSON:"""
                 if job_requirements:
                     job_context += f"\nRequisitos: {job_requirements[:1000]}"
 
+                max_chars = body.get("max_chars", 500)
+
                 if mode == "application" and user_profile:
                     system_prompt = (
                         "Eres un asistente que ayuda a un candidato a responder preguntas de postulacion laboral. "
                         "Responde EN PRIMERA PERSONA como si fueras el candidato, usando su perfil profesional real. "
-                        "Redacta respuestas profesionales, concisas y convincentes para formularios de postulacion. "
+                        f"LIMITE ESTRICTO: La respuesta debe tener MAXIMO {max_chars} caracteres (incluyendo espacios). "
+                        "Esto es critico porque los formularios de postulacion tienen limite de caracteres. "
+                        "Se breve y directo, sin parrafos largos ni listas extensas. "
                         "IMPORTANTE: Analiza los requisitos de la oferta laboral y selecciona del perfil del candidato "
                         "las experiencias, proyectos y habilidades MAS RELEVANTES para ese puesto especifico. "
-                        "Por ejemplo, si la oferta pide desarrollo web o full stack, prioriza experiencia en desarrollo "
-                        "de software, programacion y APIs sobre experiencia en dashboards o BI. "
-                        "Si la oferta pide analisis de datos, prioriza experiencia con datos, reportes y visualizacion. "
+                        "Si la oferta pide desarrollo web, full stack o APIs, prioriza experiencia en desarrollo "
+                        "de software, programacion, back-end y proyectos web sobre experiencia en dashboards o BI. "
+                        "Si la oferta pide analisis de datos o BI, prioriza experiencia con datos, reportes y visualizacion. "
                         "Combina experiencia laboral Y actividades extracurriculares/proyectos si son relevantes. "
-                        "Usa datos reales del perfil: proyectos, tecnologias, logros con metricas. "
+                        "Usa datos reales del perfil con metricas concretas. "
                         "No inventes experiencias que no esten en el perfil. Responde en español."
                     )
                 elif user_profile:
