@@ -1765,13 +1765,47 @@ Mejora el CV aplicando las sugerencias. Responde SOLO con el JSON:"""
                     "source": "externo"
                 }
 
+                source_hint = body.get("source_hint", "").strip()
+
                 if manual_text:
-                    # User pasted text directly
-                    job_data["description"] = manual_text[:4000]
-                    # Try to extract title from first line
-                    lines = manual_text.strip().split("\n")
+                    lines = [l.strip() for l in manual_text.strip().split("\n") if l.strip()]
                     if lines:
                         job_data["title"] = lines[0][:200]
+
+                    full = manual_text.lower()
+                    import re as _re_text
+
+                    desc_match = _re_text.search(r'(?:descripci[oó]n del puesto|descripci[oó]n|detalle|resumen|acerca del puesto)[:\s]*\n([\s\S]*?)(?=(?:requisitos|perfil|requerimientos|beneficios|competencias|habilidades|$))', full)
+                    if desc_match:
+                        start = desc_match.start(1)
+                        end = desc_match.end(1)
+                        job_data["description"] = manual_text[start:end].strip()[:4000]
+                    else:
+                        job_data["description"] = manual_text[:4000]
+
+                    req_match = _re_text.search(r'(?:requisitos|perfil requerido|requerimientos|competencias|habilidades requeridas)[:\s]*\n([\s\S]*?)(?=(?:beneficios|ofrecemos|salario|sueldo|horario|modalidad|$))', full)
+                    if req_match:
+                        start = req_match.start(1)
+                        end = req_match.end(1)
+                        job_data["requirements"] = manual_text[start:end].strip()[:2000]
+
+                    for line in lines:
+                        ll = line.lower()
+                        if any(w in ll for w in ["empresa:", "compañía:", "compania:"]):
+                            job_data["company"] = line.split(":", 1)[-1].strip()[:200]
+                            break
+                        if "confidencial" in ll and not job_data["company"]:
+                            job_data["company"] = "Confidencial"
+
+                    for line in lines:
+                        ll = line.lower()
+                        if any(w in ll for w in ["lima", "arequipa", "cusco", "trujillo", "peru", "remoto"]):
+                            if len(line) < 100:
+                                job_data["location"] = line.strip()[:200]
+                                break
+
+                    if source_hint:
+                        job_data["source"] = source_hint
                 elif url:
                     from urllib.parse import urlparse as _urlparse
                     parsed_url = _urlparse(url)

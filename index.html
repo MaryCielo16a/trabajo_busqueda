@@ -5163,10 +5163,37 @@
             btn.textContent = '⏳ Analizando...';
 
             try {
+                let payload = url ? { url } : { text };
+
+                if (url && (url.includes('bumeran.com') || url.includes('computrabajo.com') || url.includes('indeed.com'))) {
+                    try {
+                        const proxyResp = await fetch('/api/proxy?url=' + encodeURIComponent(url));
+                        if (proxyResp.ok) {
+                            const html = await proxyResp.text();
+                            const parser = new DOMParser();
+                            const doc = parser.parseFromString(html, 'text/html');
+                            doc.querySelectorAll('script,style,nav,footer,header,iframe').forEach(el => el.remove());
+
+                            const title = (doc.querySelector('h1') || doc.querySelector('title') || {}).textContent || '';
+                            const bodyText = doc.body ? doc.body.innerText : '';
+
+                            if (bodyText.length > 50) {
+                                let source = 'externo';
+                                if (url.includes('bumeran')) source = 'bumeran';
+                                else if (url.includes('computrabajo')) source = 'computrabajo';
+                                else if (url.includes('indeed')) source = 'indeed';
+                                payload = { text: title + '\n\n' + bodyText.substring(0, 5000), source_hint: source };
+                            }
+                        }
+                    } catch(proxyErr) {
+                        console.log('Proxy fetch failed, using direct extract:', proxyErr);
+                    }
+                }
+
                 const resp = await fetch('/api/extract-job', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify(url ? { url } : { text })
+                    body: JSON.stringify(payload)
                 });
                 const data = await resp.json();
 
