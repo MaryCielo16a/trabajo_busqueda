@@ -1784,10 +1784,25 @@ Mejora el CV aplicando las sugerencias. Responde SOLO con el JSON:"""
                         if aviso_match:
                             aviso_id = aviso_match.group(1)
                             api_url = f"https://www.bumeran.com.pe/api/avisos/{aviso_id}"
+                            bm_headers = {**HEADERS, "x-site-id": "BMPE", "Accept": "application/json, text/plain, */*", "Referer": "https://www.bumeran.com.pe/", "Origin": "https://www.bumeran.com.pe"}
+                            api_resp = None
                             try:
-                                api_resp = requests.get(api_url, headers={**HEADERS, "x-site-id": "BMPE", "Accept": "application/json"}, timeout=10)
-                                if api_resp.status_code == 200:
+                                if cloudscraper:
+                                    scraper = cloudscraper.create_scraper()
+                                    api_resp = scraper.get(api_url, headers=bm_headers, timeout=15)
+                                if not api_resp or api_resp.status_code != 200:
+                                    api_resp = requests.get(api_url, headers=bm_headers, timeout=10)
+                                if not api_resp or api_resp.status_code != 200:
+                                    api_resp = scrapingbee_get(api_url, timeout=15)
+                            except Exception:
+                                pass
+
+                            if api_resp and api_resp.status_code == 200:
+                                try:
                                     aviso = api_resp.json()
+                                except Exception:
+                                    aviso = {}
+                                if aviso:
                                     job_data["title"] = aviso.get("titulo", "")[:200]
                                     job_data["company"] = aviso.get("empresa", {}).get("nombre", "") if isinstance(aviso.get("empresa"), dict) else str(aviso.get("empresa", ""))
                                     job_data["company"] = job_data["company"][:200]
@@ -1813,8 +1828,26 @@ Mejora el CV aplicando las sugerencias. Responde SOLO con el JSON:"""
                                     job_data["location"] = str(loc)[:200]
                                     job_data["source"] = "bumeran"
                                     extracted_via_api = True
-                            except Exception:
-                                pass
+
+                        if not extracted_via_api:
+                            bm_resp = scrapingbee_get(url, timeout=20)
+                            if not bm_resp or bm_resp.status_code != 200:
+                                if cloudscraper:
+                                    try:
+                                        scraper = cloudscraper.create_scraper()
+                                        bm_resp = scraper.get(url, headers=HEADERS, timeout=15)
+                                    except Exception:
+                                        pass
+                            if bm_resp and bm_resp.status_code == 200:
+                                soup = BeautifulSoup(bm_resp.content, "html.parser")
+                                h1 = soup.find("h1")
+                                if h1:
+                                    job_data["title"] = h1.get_text(strip=True)[:200]
+                                body_text = soup.get_text(separator="\n", strip=True)
+                                if len(body_text) > 100:
+                                    job_data["description"] = body_text[:4000]
+                                    job_data["source"] = "bumeran"
+                                    extracted_via_api = True
 
                     if "computrabajo.com" in hostname and not extracted_via_api:
                         try:
