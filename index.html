@@ -1137,6 +1137,17 @@
             background: #5568d3;
         }
 
+        .skill-suggestions { margin-bottom: 8px; }
+        .skill-suggest-cats { display: flex; flex-wrap: wrap; gap: 10px; }
+        .skill-suggest-cat { flex: 1; min-width: 180px; }
+        .skill-cat-label { font-size: 11px; font-weight: 700; color: #667eea; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 4px; }
+        .skill-cat-items { display: flex; flex-wrap: wrap; gap: 4px; }
+        .skill-suggest-btn {
+            padding: 4px 10px; background: #fff; border: 1px solid #ddd; border-radius: 14px;
+            font-size: 11px; cursor: pointer; color: #444; transition: all 0.15s;
+        }
+        .skill-suggest-btn:hover { background: #667eea; color: #fff; border-color: #667eea; }
+
         .profile-info-row {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -4752,18 +4763,61 @@
         };
 
         // Skills CRUD
+        const SKILL_SUGGESTIONS = [
+            {cat: 'Lenguajes', items: ['Python', 'JavaScript', 'Java', 'TypeScript', 'C#', 'C++', 'PHP', 'Ruby', 'Go', 'Kotlin', 'Swift', 'R', 'Dart']},
+            {cat: 'Frontend', items: ['React', 'Angular', 'Vue.js', 'HTML/CSS', 'Next.js', 'Tailwind CSS', 'Bootstrap', 'jQuery', 'Figma']},
+            {cat: 'Backend', items: ['Spring Boot', 'Node.js', 'Django', 'Flask', 'Express.js', '.NET', 'Laravel', 'FastAPI', 'NestJS']},
+            {cat: 'Datos y BI', items: ['Power BI', 'Excel', 'SQL', 'Tableau', 'Google Analytics', 'ETL', 'Data Warehouse', 'Pandas', 'NumPy']},
+            {cat: 'Bases de datos', items: ['PostgreSQL', 'MySQL', 'MongoDB', 'SQL Server', 'Oracle', 'Redis', 'Firebase', 'SQLite']},
+            {cat: 'Cloud y DevOps', items: ['AWS', 'Azure', 'Google Cloud', 'Docker', 'Kubernetes', 'CI/CD', 'Linux', 'Terraform']},
+            {cat: 'Herramientas', items: ['Git/Github', 'Jira', 'Trello', 'Slack', 'SAP', 'Salesforce', 'Power Automate', 'Power Apps']},
+            {cat: 'IA y ML', items: ['Inteligencia artificial', 'Machine Learning', 'Deep Learning', 'NLP', 'Computer Vision', 'TensorFlow', 'PyTorch']},
+            {cat: 'Otros', items: ['APIs REST', 'GraphQL', 'Scrum', 'UX/UI', 'Testing/QA', 'Microservicios', 'Seguridad informatica']},
+        ];
+        const LEVEL_OPTIONS = ['Basico', 'Intermedio', 'Intermedio - Avanzado', 'Avanzado'];
+
         window.showAddSkillForm = function() {
-            showEntryForm('addForm_skills', [
-                {key:'skill_name', label:'Habilidad', placeholder:'Ej: Power BI'},
-                {key:'skill_level', label:'Nivel', placeholder:'Ej: Intermedio - Avanzado'}
-            ], function save(){
-                const data = getCVData();
-                const name = document.getElementById('pf_skill_name').value.trim();
-                if (name) {
-                    data.skills[name] = document.getElementById('pf_skill_level').value.trim();
-                    saveCVData(data); renderProfile();
-                }
+            const container = document.getElementById('addForm_skills');
+            container.style.display = 'block';
+            let suggestionsHtml = '<div class="skill-suggestions">';
+            suggestionsHtml += '<p style="font-size:12px;color:#888;margin:0 0 8px;">Sugerencias (click para agregar):</p>';
+            suggestionsHtml += '<div class="skill-suggest-cats">';
+            SKILL_SUGGESTIONS.forEach(cat => {
+                suggestionsHtml += `<div class="skill-suggest-cat"><span class="skill-cat-label">${cat.cat}</span><div class="skill-cat-items">`;
+                cat.items.forEach(item => {
+                    suggestionsHtml += `<button class="skill-suggest-btn" onclick="pickSkillSuggestion('${item}')">${item}</button>`;
+                });
+                suggestionsHtml += '</div></div>';
             });
+            suggestionsHtml += '</div></div>';
+            container.innerHTML = `
+                <div class="profile-form" style="margin-top:8px;padding:12px;background:#f8f9ff;border-radius:8px;">
+                    ${suggestionsHtml}
+                    <div style="display:flex;gap:8px;margin-top:10px;align-items:end;">
+                        <div style="flex:1"><label style="font-size:12px;font-weight:600;color:#555;">Habilidad</label>
+                            <input id="pf_skill_name" placeholder="Escribe o selecciona arriba" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:6px;font-size:13px;"></div>
+                        <div style="flex:1"><label style="font-size:12px;font-weight:600;color:#555;">Nivel</label>
+                            <select id="pf_skill_level" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:6px;font-size:13px;background:#fff;">
+                                ${LEVEL_OPTIONS.map(l => '<option value="'+l+'">'+l+'</option>').join('')}
+                            </select></div>
+                        <button onclick="saveNewSkill()" style="padding:8px 16px;background:#667eea;color:#fff;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">Guardar</button>
+                        <button onclick="document.getElementById('addForm_skills').style.display='none'" style="padding:8px 12px;background:#eee;border:none;border-radius:6px;cursor:pointer;">Cancelar</button>
+                    </div>
+                </div>`;
+        };
+
+        window.pickSkillSuggestion = function(name) {
+            document.getElementById('pf_skill_name').value = name;
+            document.getElementById('pf_skill_name').focus();
+        };
+
+        window.saveNewSkill = function() {
+            const data = getCVData();
+            const name = document.getElementById('pf_skill_name').value.trim();
+            if (name) {
+                data.skills[name] = document.getElementById('pf_skill_level').value;
+                saveCVData(data); renderProfile();
+            }
         };
 
         window.editSkill = function(key) {
