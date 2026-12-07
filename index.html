@@ -3547,7 +3547,11 @@
                 "UX": "Intermedio",
                 "Power Automate": "Intermedio",
                 "Power Apps": "Basico",
-                "Salesforce": "Intermedio"
+                "Salesforce": "Intermedio",
+                "APIs": "Intermedio",
+                "Inteligencia artificial": "Avanzado",
+                "Python": "Intermedio",
+                "JavaScript": "Intermedio"
             },
             interests: ["Desarrollo de Soluciones en Ciencia de datos", "Desarrollo Android", "Desarrollo backend", "Gestion de proyectos"],
             languages: ["Ingles intermedio", "Espanol Nativo"]
@@ -3555,9 +3559,11 @@
 
         function buildProfileSummary(cv) {
             let s = `Nombre: ${cv.name}\n`;
-            if (cv.education && cv.education.length) {
-                s += 'Educacion:\n';
-                cv.education.forEach(e => { s += `- ${e.title}${e.detail ? ', ' + e.detail : ''} (${e.date})\n`; });
+            if (cv.skills) {
+                s += 'HABILIDADES Y TECNOLOGIAS DEL CANDIDATO (usar estas como referencia principal):\n';
+                Object.entries(cv.skills).filter(([k,v]) => v).forEach(([k,v]) => {
+                    s += `- ${k}: ${v}\n`;
+                });
             }
             if (cv.experience && cv.experience.length) {
                 s += 'Experiencia laboral:\n';
@@ -3573,9 +3579,9 @@
                     if (e.roles) e.roles.forEach(r => { s += `  * ${r}\n`; });
                 });
             }
-            if (cv.skills) {
-                s += 'Habilidades: ';
-                s += Object.entries(cv.skills).filter(([k,v]) => v).map(([k,v]) => `${k}: ${v}`).join(', ') + '\n';
+            if (cv.education && cv.education.length) {
+                s += 'Educacion:\n';
+                cv.education.forEach(e => { s += `- ${e.title}${e.detail ? ', ' + e.detail : ''} (${e.date})\n`; });
             }
             if (cv.certifications && cv.certifications.length) {
                 s += 'Certificaciones: ' + cv.certifications.map(c => c.name).join(', ') + '\n';
