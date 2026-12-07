@@ -5990,7 +5990,43 @@ function reReviewCV() {
                 ${hasExtra ? 'Ya tienes ' + cvd.extracurricular.length + ' actividades en tu perfil.' : 'Ve a <b>Mi Perfil → Actividades Extracurriculares</b> y agregalo ahi para que aparezca en tus CVs generados.'}`;
             }
 
-            if (q.includes('experiencia') || q.includes('trabajo anterior') || q.includes('laboral')) {
+            if (q.includes('postul') || q.includes('aplique') || q.includes('aplicado') || q.includes('ya postule') || q.includes('historial') || q.includes('empresa')) {
+                const applied = getAppliedJobs();
+                const entries = Object.entries(applied);
+                const count = entries.length;
+
+                if (q.includes('empresa') || entries.length > 0) {
+                    if (count === 0) return 'Aun no has marcado ninguna oferta como postulada. Cuando postules a una oferta, haz click en "Marcar como postulado" para llevar el control.';
+
+                    const companyMatch = entries.filter(([id, info]) => {
+                        const company = (info.company || '').toLowerCase();
+                        const title = (info.title || '').toLowerCase();
+                        return q.split(/\s+/).filter(w => w.length > 2 && !['que','puesto','laboral','empresa','postule','cual','donde','cuando'].includes(w)).some(w => company.includes(w) || title.includes(w));
+                    });
+
+                    if (companyMatch.length > 0) {
+                        const list = companyMatch.map(([id, info]) => {
+                            let detail = `<b>${escapeHtml(info.title||'')}</b> en <b>${escapeHtml(info.company||'N/A')}</b> (${info.date||''})`;
+                            if (info.url) detail += ` — <a href="${escapeHtml(info.url)}" target="_blank">ver oferta</a>`;
+                            if (info.description) detail += `<br><span style="font-size:12px;color:#666">${escapeHtml(info.description.substring(0, 200))}...</span>`;
+                            if (info.requirements) detail += `<br><span style="font-size:12px;color:#888">Requisitos: ${escapeHtml(info.requirements.substring(0, 150))}...</span>`;
+                            return detail;
+                        }).join('<br><br>');
+                        return `Encontre ${companyMatch.length} postulacion(es) relacionadas:<br><br>${list}`;
+                    }
+
+                    if (q.includes('empresa') && count > 0) {
+                        const companies = [...new Set(entries.map(([id, info]) => info.company || 'N/A'))];
+                        return `No encontre postulaciones con ese nombre. Has postulado a estas empresas:<br>${companies.map(c => `- <b>${escapeHtml(c)}</b>`).join('<br>')}<br><br>Preguntame por el nombre exacto de la empresa.`;
+                    }
+
+                    const recent = entries.slice(-8).reverse();
+                    const list = recent.map(([id, info]) => `- <b>${escapeHtml(info.title||'')}</b> en ${escapeHtml(info.company||'N/A')} (${info.date||''})`).join('<br>');
+                    return `Has postulado a <b>${count}</b> oferta(s). Ultimas postulaciones:<br>${list}`;
+                }
+            }
+
+            if (q.includes('experiencia') || q.includes('trabajo anterior') || (q.includes('laboral') && !q.includes('postul'))) {
                 const cvd = getCVData();
                 const hasExp = cvd.experience && cvd.experience.length > 0;
                 return `Para agregar experiencia laboral:<br>
@@ -6020,33 +6056,6 @@ function reReviewCV() {
                 - Periodo (inicio - fin o "en curso")<br>
                 - Puedes agregar logros academicos relevantes<br><br>
                 ${cvd.education && cvd.education.length > 0 ? 'Tienes ' + cvd.education.length + ' registro(s) de formacion.' : 'Agrega tu formacion en Mi Perfil!'}`;
-            }
-
-            if (q.includes('postul') || q.includes('aplique') || q.includes('aplicado') || q.includes('ya postule') || q.includes('historial')) {
-                const applied = getAppliedJobs();
-                const entries = Object.entries(applied);
-                const count = entries.length;
-                if (count === 0) return 'Aun no has marcado ninguna oferta como postulada. Cuando postules a una oferta, haz click en "Marcar como postulado" para llevar el control.';
-
-                const companyMatch = entries.filter(([id, info]) => {
-                    const company = (info.company || '').toLowerCase();
-                    const title = (info.title || '').toLowerCase();
-                    return q.split(/\s+/).filter(w => w.length > 2).some(w => company.includes(w) || title.includes(w));
-                });
-
-                if (companyMatch.length > 0 && companyMatch.length < count) {
-                    const list = companyMatch.map(([id, info]) => {
-                        let detail = `<b>${escapeHtml(info.title||'')}</b> en <b>${escapeHtml(info.company||'N/A')}</b> (${info.date||''})`;
-                        if (info.url) detail += ` — <a href="${escapeHtml(info.url)}" target="_blank">ver oferta</a>`;
-                        if (info.description) detail += `<br><span style="font-size:12px;color:#666">${escapeHtml(info.description.substring(0, 200))}...</span>`;
-                        return detail;
-                    }).join('<br><br>');
-                    return `Encontre ${companyMatch.length} postulacion(es) relacionadas:<br><br>${list}`;
-                }
-
-                const recent = entries.slice(-8).reverse();
-                const list = recent.map(([id, info]) => `- <b>${escapeHtml(info.title||'')}</b> en ${escapeHtml(info.company||'N/A')} (${info.date||''})`).join('<br>');
-                return `Has postulado a <b>${count}</b> oferta(s). Ultimas postulaciones:<br>${list}`;
             }
 
             if (q.includes('cv') || q.includes('curriculum') || q.includes('consejo')) {
