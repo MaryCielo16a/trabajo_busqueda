@@ -1773,71 +1773,125 @@ Mejora el CV aplicando las sugerencias. Responde SOLO con el JSON:"""
                     if lines:
                         job_data["title"] = lines[0][:200]
                 elif url:
-                    session = requests.Session()
-                    session.headers.update(HEADERS)
-                    resp = session.get(url, timeout=10)
+                    from urllib.parse import urlparse as _urlparse
+                    parsed_url = _urlparse(url)
+                    hostname = parsed_url.hostname or ""
+                    extracted_via_api = False
 
-                    if resp.status_code != 200:
-                        self._json_response(200, {"success": False, "error": f"No se pudo acceder a la URL (status {resp.status_code})"})
-                        return
+                    if "bumeran.com" in hostname:
+                        import re as _re
+                        aviso_match = _re.search(r'-(\d{5,})\.html', url)
+                        if aviso_match:
+                            aviso_id = aviso_match.group(1)
+                            api_url = f"https://www.bumeran.com.pe/api/avisos/{aviso_id}"
+                            try:
+                                api_resp = requests.get(api_url, headers={**HEADERS, "x-site-id": "BMPE", "Accept": "application/json"}, timeout=10)
+                                if api_resp.status_code == 200:
+                                    aviso = api_resp.json()
+                                    job_data["title"] = aviso.get("titulo", "")[:200]
+                                    job_data["company"] = aviso.get("empresa", {}).get("nombre", "") if isinstance(aviso.get("empresa"), dict) else str(aviso.get("empresa", ""))
+                                    job_data["company"] = job_data["company"][:200]
+                                    desc_parts = []
+                                    for field in ["detalle", "descripcion"]:
+                                        val = aviso.get(field, "")
+                                        if val:
+                                            clean = BeautifulSoup(str(val), "html.parser").get_text(separator="\n", strip=True)
+                                            if clean:
+                                                desc_parts.append(clean)
+                                    job_data["description"] = "\n\n".join(desc_parts)[:4000]
+                                    req_parts = []
+                                    for field in ["requisitos", "requisitosMinimos", "otrosRequisitos"]:
+                                        val = aviso.get(field, "")
+                                        if val:
+                                            clean = BeautifulSoup(str(val), "html.parser").get_text(separator="\n", strip=True)
+                                            if clean:
+                                                req_parts.append(clean)
+                                    job_data["requirements"] = "\n\n".join(req_parts)[:2000]
+                                    loc = aviso.get("localizacion", "") or aviso.get("ubicacion", "")
+                                    if isinstance(loc, dict):
+                                        loc = loc.get("nombre", "") or loc.get("detalle", "")
+                                    job_data["location"] = str(loc)[:200]
+                                    job_data["source"] = "bumeran"
+                                    extracted_via_api = True
+                            except Exception:
+                                pass
 
-                    soup = BeautifulSoup(resp.content, "html.parser")
+                    if "computrabajo.com" in hostname and not extracted_via_api:
+                        try:
+                            hdrs = dict(HEADERS)
+                            resp_ct = requests.get(url, headers=hdrs, timeout=10)
+                            if resp_ct.status_code == 200:
+                                soup = BeautifulSoup(resp_ct.content, "html.parser")
+                                title_el = soup.find("h1", class_="fs24") or soup.find("h1")
+                                if title_el:
+                                    job_data["title"] = title_el.get_text(strip=True)[:200]
+                                company_el = soup.find("a", class_="fc_base") or soup.find("span", class_="fc_base")
+                                if company_el:
+                                    job_data["company"] = company_el.get_text(strip=True)[:200]
+                                desc_el = soup.find("div", class_="box_detail") or soup.find("div", class_="cm-12")
+                                if desc_el:
+                                    job_data["description"] = desc_el.get_text(separator="\n", strip=True)[:4000]
+                                job_data["source"] = "computrabajo"
+                                extracted_via_api = True
+                        except Exception:
+                            pass
 
-                    for tag in soup.find_all(["script", "style", "nav", "footer", "header", "iframe"]):
-                        tag.decompose()
+                    if not extracted_via_api:
+                        session = requests.Session()
+                        session.headers.update(HEADERS)
+                        resp = session.get(url, timeout=10)
 
-                    # Extract title
-                    title_el = (
-                        soup.find("h1")
-                        or soup.find("title")
-                    )
-                    if title_el:
-                        job_data["title"] = title_el.get_text(strip=True)[:200]
+                        if resp.status_code != 200:
+                            self._json_response(200, {"success": False, "error": f"No se pudo acceder a la URL (status {resp.status_code})"})
+                            return
 
-                    # Extract company
-                    company_el = soup.find(string=lambda s: s and any(w in s.lower() for w in ["empresa", "company", "empleador", "compañía"]))
-                    if company_el:
-                        parent = company_el.find_parent()
-                        if parent:
-                            job_data["company"] = parent.get_text(strip=True)[:200]
+                        soup = BeautifulSoup(resp.content, "html.parser")
 
-                    # Extract description
-                    desc_el = (
-                        soup.find("div", {"class": lambda c: c and any(x in (c if isinstance(c, str) else ' '.join(c)) for x in ["description", "descripcion", "detail", "detalle", "content", "body", "vacancy", "job-description"])})
-                        or soup.find("section", {"class": lambda c: c and any(x in (c if isinstance(c, str) else ' '.join(c)) for x in ["description", "detail"])})
-                        or soup.find("article")
-                    )
-                    if desc_el:
-                        job_data["description"] = desc_el.get_text(separator="\n", strip=True)[:4000]
-                    else:
-                        main = soup.find("main") or soup.find("body")
-                        if main:
-                            job_data["description"] = main.get_text(separator="\n", strip=True)[:4000]
+                        for tag in soup.find_all(["script", "style", "nav", "footer", "header", "iframe"]):
+                            tag.decompose()
 
-                    # Extract requirements
-                    req_el = soup.find(string=lambda s: s and any(w in s.lower() for w in ["requisitos", "requirements", "perfil requerido", "requerimientos", "competencias"]))
-                    if req_el:
-                        parent = req_el.find_parent()
-                        if parent:
-                            next_sib = parent.find_next_sibling()
-                            if next_sib:
-                                job_data["requirements"] = next_sib.get_text(separator="\n", strip=True)[:2000]
-                            else:
-                                job_data["requirements"] = parent.get_text(separator="\n", strip=True)[:2000]
+                        title_el = soup.find("h1") or soup.find("title")
+                        if title_el:
+                            job_data["title"] = title_el.get_text(strip=True)[:200]
 
-                    # Extract location
-                    loc_el = soup.find(string=lambda s: s and any(w in s.lower() for w in ["ubicación", "ubicacion", "location", "sede", "lugar"]))
-                    if loc_el:
-                        parent = loc_el.find_parent()
-                        if parent:
-                            job_data["location"] = parent.get_text(strip=True)[:200]
+                        company_el = soup.find(string=lambda s: s and any(w in s.lower() for w in ["empresa", "company", "empleador", "compañía"]))
+                        if company_el:
+                            parent = company_el.find_parent()
+                            if parent:
+                                job_data["company"] = parent.get_text(strip=True)[:200]
 
-                    # Check remote
+                        desc_el = (
+                            soup.find("div", {"class": lambda c: c and any(x in (c if isinstance(c, str) else ' '.join(c)) for x in ["description", "descripcion", "detail", "detalle", "content", "body", "vacancy", "job-description"])})
+                            or soup.find("section", {"class": lambda c: c and any(x in (c if isinstance(c, str) else ' '.join(c)) for x in ["description", "detail"])})
+                            or soup.find("article")
+                        )
+                        if desc_el:
+                            job_data["description"] = desc_el.get_text(separator="\n", strip=True)[:4000]
+                        else:
+                            main = soup.find("main") or soup.find("body")
+                            if main:
+                                job_data["description"] = main.get_text(separator="\n", strip=True)[:4000]
+
+                        req_el = soup.find(string=lambda s: s and any(w in s.lower() for w in ["requisitos", "requirements", "perfil requerido", "requerimientos", "competencias"]))
+                        if req_el:
+                            parent = req_el.find_parent()
+                            if parent:
+                                next_sib = parent.find_next_sibling()
+                                if next_sib:
+                                    job_data["requirements"] = next_sib.get_text(separator="\n", strip=True)[:2000]
+                                else:
+                                    job_data["requirements"] = parent.get_text(separator="\n", strip=True)[:2000]
+
+                        loc_el = soup.find(string=lambda s: s and any(w in s.lower() for w in ["ubicación", "ubicacion", "location", "sede", "lugar"]))
+                        if loc_el:
+                            parent = loc_el.find_parent()
+                            if parent:
+                                job_data["location"] = parent.get_text(strip=True)[:200]
+
                     full_text = (job_data["description"] + " " + job_data["title"]).lower()
                     if any(w in full_text for w in ["remoto", "remote", "teletrabajo", "trabajo remoto", "home office"]):
                         job_data["is_remote"] = True
 
-                    # Detect category
                     t = full_text
                     if any(w in t for w in ["data", "datos", "analista", "bi ", "analytics", "power bi"]):
                         job_data["category"] = "data"
