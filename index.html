@@ -5355,7 +5355,17 @@ body{font-family:Calibri,'Segoe UI',Arial,sans-serif;display:flex;align-items:ce
                 if (data.success && data.review) {
                     aiReview = data.review;
                     if (aiReview.titulo_sugerido) profileTitle = aiReview.titulo_sugerido;
-                    if (aiReview.perfil_profesional) perfilProfesional = aiReview.perfil_profesional;
+                    if (aiReview.perfil_profesional) {
+                        let pp = aiReview.perfil_profesional.trim();
+                        const titleClean = profileTitle.replace(/[-–—]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+                        const ppLower = pp.toLowerCase();
+                        if (titleClean.length > 10 && ppLower.startsWith(titleClean.substring(0, Math.min(30, titleClean.length)))) {
+                            pp = pp.substring(pp.indexOf(titleClean) + titleClean.length).replace(/^[\s,.:+\-–—]+/, '').trim();
+                            if (pp.length > 20) pp = pp.charAt(0).toUpperCase() + pp.slice(1);
+                        }
+                        pp = pp.replace(/\s*\+\s*/g, '. ').replace(/\.\s*\./g, '.');
+                        if (pp.length > 30) perfilProfesional = pp;
+                    }
                     if (aiReview.experiencia_incluir && aiReview.experiencia_incluir.length) {
                         sortedExp = filterByAIReview(sortedExp, aiReview.experiencia_incluir, 'title');
                         const filteredExtra = filterByAIReview(sortedExtra, aiReview.experiencia_incluir, 'title');
