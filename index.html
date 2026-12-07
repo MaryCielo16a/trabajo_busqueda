@@ -5132,7 +5132,7 @@
                 const card = document.getElementById(cardId);
                 if (card) {
                     const ansDiv = card.querySelector('.qa-answer');
-                    if (data.success) {
+                    if (data.success && data.answer) {
                         ansDiv.className = 'qa-answer';
                         const charCount = data.answer.length;
                         const countColor = charCount <= maxChars ? '#2e7d32' : '#d32f2f';

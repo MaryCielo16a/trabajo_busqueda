@@ -1702,26 +1702,42 @@ Mejora el CV aplicando las sugerencias. Responde SOLO con el JSON:"""
                 else:
                     user_msg += f"Pregunta: {question}"
 
-                groq_resp = requests.post(
-                    "https://api.groq.com/openai/v1/chat/completions",
-                    headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
-                    json={
-                        "model": "openai/gpt-oss-20b",
-                        "messages": [
-                            {"role": "system", "content": system_prompt},
-                            {"role": "user", "content": user_msg}
-                        ],
-                        "temperature": 0.3,
-                        "max_tokens": 1000
-                    },
-                    timeout=30
-                )
+                models_to_try = ["openai/gpt-oss-20b", "llama-3.3-70b-versatile", "llama3-70b-8192"]
+                answer = None
+                last_error = ""
+                for model_name in models_to_try:
+                    try:
+                        groq_resp = requests.post(
+                            "https://api.groq.com/openai/v1/chat/completions",
+                            headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
+                            json={
+                                "model": model_name,
+                                "messages": [
+                                    {"role": "system", "content": system_prompt},
+                                    {"role": "user", "content": user_msg}
+                                ],
+                                "temperature": 0.3,
+                                "max_tokens": 1000
+                            },
+                            timeout=30
+                        )
+                        if groq_resp.status_code == 200:
+                            resp_data = groq_resp.json()
+                            answer = resp_data.get("choices", [{}])[0].get("message", {}).get("content", "")
+                            if answer and answer.strip():
+                                break
+                            else:
+                                last_error = f"Modelo {model_name} devolvio respuesta vacia"
+                                answer = None
+                        else:
+                            last_error = f"Modelo {model_name}: HTTP {groq_resp.status_code}"
+                    except Exception as model_err:
+                        last_error = f"Modelo {model_name}: {str(model_err)}"
 
-                if groq_resp.status_code == 200:
-                    answer = groq_resp.json()["choices"][0]["message"]["content"]
-                    self._json_response(200, {"success": True, "answer": answer})
+                if answer and answer.strip():
+                    self._json_response(200, {"success": True, "answer": answer.strip()})
                 else:
-                    self._json_response(500, {"success": False, "error": f"Error de IA: {groq_resp.status_code}"})
+                    self._json_response(500, {"success": False, "error": f"No se pudo generar respuesta. {last_error}"})
             except Exception as e:
                 self._json_response(500, {"success": False, "error": str(e)})
 
