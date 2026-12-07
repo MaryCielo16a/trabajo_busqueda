@@ -3537,21 +3537,22 @@
                 }
             ],
             skills: {
-                "Desarrollo Web Backend": "Java, PostgreSQL, y SQL",
-                "Framework": "Spring Boot",
                 "Analisis de Datos": "Nivel intermedio en creacion de reportes SQL",
                 "Power BI": "Intermedio - Avanzado",
                 "Excel": "Avanzado",
                 "Project Microsoft": "Intermedio",
                 "SAP": "Intermedio",
-                "UX": "Intermedio",
                 "Power Automate": "Intermedio",
                 "Power Apps": "Basico",
                 "Salesforce": "Intermedio",
                 "APIs": "Intermedio",
                 "Inteligencia artificial": "Avanzado",
                 "Python": "Intermedio",
-                "JavaScript": "Intermedio"
+                "Base de datos": "PostgreSQL, y SQL",
+                "UX/UI/Figma": "Intermedio",
+                "Git/Github": "Intermedio",
+                "Java/ Spring Boot": "Intermedio",
+                "JavaScript/CSS/HTML/TypeScript/Angular": "Intermedio"
             },
             interests: ["Desarrollo de Soluciones en Ciencia de datos", "Desarrollo Android", "Desarrollo backend", "Gestion de proyectos"],
             languages: ["Ingles intermedio", "Espanol Nativo"]
@@ -4824,27 +4825,39 @@
             const all = Object.entries(getCVData().skills);
 
             const skillMap = {
-                'desarrollo web backend': ['backend', 'fullstack', 'devops'],
-                'framework': ['backend', 'fullstack', 'frontend'],
                 'analisis de datos': ['data'],
                 'power bi': ['data'],
                 'excel': ['data', 'qa', 'soporte'],
                 'project microsoft': ['data', 'soporte'],
                 'sap': ['data', 'soporte'],
-                'ux': ['frontend', 'fullstack'],
                 'power automate': ['data', 'devops'],
                 'power apps': ['data'],
                 'salesforce': ['data', 'soporte'],
                 'apis': ['backend', 'fullstack', 'frontend'],
                 'python': ['backend', 'data', 'fullstack'],
-                'javascript': ['frontend', 'fullstack', 'backend'],
                 'inteligencia artificial': ['data', 'backend'],
+                'base de datos': ['backend', 'fullstack', 'data'],
+                'ux/ui/figma': ['frontend', 'fullstack'],
+                'git/github': ['backend', 'fullstack', 'frontend', 'devops'],
+                'java/ spring boot': ['backend', 'fullstack'],
+                'java/spring boot': ['backend', 'fullstack'],
+                'javascript/css/html': ['frontend', 'fullstack'],
+                'typescript': ['frontend', 'fullstack', 'backend'],
+                'angular': ['frontend', 'fullstack'],
             };
+
+            function getSkillCategories(key) {
+                if (skillMap[key]) return skillMap[key];
+                for (const [mk, mv] of Object.entries(skillMap)) {
+                    if (key.includes(mk) || mk.includes(key)) return mv;
+                }
+                return [];
+            }
 
             const matched = [];
             for (const [k, v] of all) {
                 const kl = k.toLowerCase();
-                const categories = skillMap[kl] || [];
+                const categories = getSkillCategories(kl);
                 const fitsCategory = categories.includes(cat);
                 const vl = (v || '').toLowerCase();
                 const jobWords = (t + ' ' + desc).split(/[\s,;]+/).filter(w => w.length > 2);
