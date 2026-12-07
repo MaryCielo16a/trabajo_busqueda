@@ -5114,9 +5114,15 @@
                         const charCount = data.answer.length;
                         const countColor = charCount <= maxChars ? '#2e7d32' : '#d32f2f';
                         ansDiv.innerHTML = escapeHtml(data.answer).replace(/\n/g, '<br>') +
-                            '<div style="text-align:right;font-size:11px;color:' + countColor + ';margin-top:6px;cursor:pointer;" ' +
-                            'onclick="const t=this.parentElement.innerText.replace(/\\d+\\/\\d+ caracteres.*/,\\'\\').trim();navigator.clipboard.writeText(t);this.textContent=\\'✅ Copiado!\\';setTimeout(()=>this.textContent=\\'' + charCount + '/' + maxChars + ' caracteres — click para copiar\\',1500)">' +
+                            '<div class="qa-char-count" style="text-align:right;font-size:11px;color:' + countColor + ';margin-top:6px;cursor:pointer;">' +
                             charCount + '/' + maxChars + ' caracteres — click para copiar</div>';
+                        ansDiv.querySelector('.qa-char-count').addEventListener('click', function() {
+                            const text = data.answer;
+                            navigator.clipboard.writeText(text);
+                            this.textContent = '✅ Copiado!';
+                            const self = this;
+                            setTimeout(function(){ self.textContent = charCount + '/' + maxChars + ' caracteres — click para copiar'; }, 1500);
+                        });
                     } else {
                         ansDiv.className = 'qa-answer';
                         ansDiv.textContent = '❌ ' + (data.error || 'Error al responder');
