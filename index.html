@@ -5327,7 +5327,12 @@ body{font-family:Calibri,'Segoe UI',Arial,sans-serif;display:flex;align-items:ce
                         sortedCerts = filterByAIReview(sortedCerts, aiReview.certs_incluir, 'name');
                     }
                     if (aiReview.skills_incluir && aiReview.skills_incluir.length) {
-                        skills = filterSkillsByAI(skills, aiReview.skills_incluir);
+                        const aiFiltered = filterSkillsByAI(skills, aiReview.skills_incluir);
+                        const merged = [...skills];
+                        for (const af of aiFiltered) {
+                            if (!merged.some(([k]) => k === af[0])) merged.push(af);
+                        }
+                        skills = merged;
                     }
                 }
             } catch(e) { /* fallback: use all data */ }
