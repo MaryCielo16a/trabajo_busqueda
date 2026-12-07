@@ -5021,12 +5021,22 @@
             const titleText = (job.title || '').toLowerCase();
             const reqText = (job.requirements || '').toLowerCase();
             const descText = (job.description || '').toLowerCase();
+            const jobText = titleText + ' ' + reqText + ' ' + descText;
+
+            const rolePriority = {};
+            if (/full[\s\-_]?stack/i.test(jobText)) Object.assign(rolePriority, {python:5,javascript:5,typescript:5,react:5,angular:5,vue:5,java:4,spring:4,node:4,fastapi:4,apis:5,api:5,rest:4,docker:3,git:3,html:3,css:3,base:3,postgresql:3,sql:3});
+            if (/back[\s\-_]?end|api|python|java\b|spring|node|fastapi|django|flask/i.test(jobText)) Object.assign(rolePriority, {python:5,java:5,spring:5,fastapi:5,node:4,apis:5,api:5,rest:5,docker:4,base:4,postgresql:4,sql:4,git:3});
+            if (/front[\s\-_]?end|react|angular|vue|html|css|javascript|typescript/i.test(jobText)) Object.assign(rolePriority, {javascript:5,typescript:5,react:5,angular:5,vue:5,html:4,css:4,figma:3});
+            if (/\bia\b|inteligencia|machine|learning|automatizaci[oó]n/i.test(jobText)) Object.assign(rolePriority, {python:5,inteligencia:4,artificial:4,pandas:4,fastapi:3,apis:3,api:3});
+
             return [...skills].sort((a, b) => {
                 const aParts = a[0].toLowerCase().split(/[\/,\s]+/).filter(w => w.length > 1);
                 const bParts = b[0].toLowerCase().split(/[\/,\s]+/).filter(w => w.length > 1);
-                const aScore = aParts.reduce((s, p) => s + (titleText.includes(p) ? 3 : 0) + (reqText.includes(p) ? 2 : 0) + (descText.includes(p) ? 1 : 0), 0);
-                const bScore = bParts.reduce((s, p) => s + (titleText.includes(p) ? 3 : 0) + (reqText.includes(p) ? 2 : 0) + (descText.includes(p) ? 1 : 0), 0);
-                return bScore - aScore;
+                const aText = aParts.reduce((s, p) => s + (titleText.includes(p) ? 3 : 0) + (reqText.includes(p) ? 2 : 0) + (descText.includes(p) ? 1 : 0), 0);
+                const bText = bParts.reduce((s, p) => s + (titleText.includes(p) ? 3 : 0) + (reqText.includes(p) ? 2 : 0) + (descText.includes(p) ? 1 : 0), 0);
+                const aRole = aParts.reduce((s, p) => s + (rolePriority[p] || 0), 0);
+                const bRole = bParts.reduce((s, p) => s + (rolePriority[p] || 0), 0);
+                return (bText + bRole) - (aText + aRole);
             });
         }
 
