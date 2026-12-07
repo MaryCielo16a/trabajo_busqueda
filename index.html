@@ -2741,6 +2741,7 @@
             initGoogleAuth();
             loadFilters();
             renderJobs();
+            loadProfileFromDB();
             if (getAuthUser()) loadProfileFromCloud();
         });
 
@@ -3593,11 +3594,33 @@
             return JSON.parse(JSON.stringify(CV_DATA_DEFAULT));
         }
 
+        async function loadProfileFromDB() {
+            try {
+                const resp = await fetch('/api/profile-local');
+                const data = await resp.json();
+                if (data.success && data.profile) {
+                    const local = localStorage.getItem('cv_profile');
+                    if (!local) {
+                        localStorage.setItem('cv_profile', JSON.stringify(data.profile));
+                        renderProfile();
+                    }
+                }
+            } catch(e) {}
+        }
+
         function saveCVData(data) {
             localStorage.setItem('cv_profile', JSON.stringify(data));
             const msg = document.getElementById('profileSavedMsg');
             msg.style.display = 'inline';
             setTimeout(() => msg.style.display = 'none', 2000);
+            clearTimeout(saveCVData._dbTimeout);
+            saveCVData._dbTimeout = setTimeout(() => {
+                fetch('/api/profile-local', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({profile: data})
+                }).catch(() => {});
+            }, 2000);
             if (getAuthUser()) {
                 clearTimeout(saveCVData._syncTimeout);
                 saveCVData._syncTimeout = setTimeout(syncProfileToCloud, 2000);

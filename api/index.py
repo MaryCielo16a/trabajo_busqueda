@@ -197,6 +197,20 @@ def set_remote_only(value):
                   json={"key": "remote_only", "value": "true" if value else "false"}, timeout=10)
 
 
+def save_local_profile(profile_json):
+    h = sb_headers()
+    h["Prefer"] = "return=representation,resolution=merge-duplicates"
+    requests.post(f"{SUPABASE_URL}/rest/v1/settings", headers=h,
+                  json={"key": "local_profile", "value": profile_json}, timeout=10)
+
+
+def get_local_profile():
+    rows = sb_get("settings", "select=value&key=eq.local_profile")
+    if rows and rows[0].get("value"):
+        return rows[0]["value"]
+    return None
+
+
 def hash_password(password):
     return hashlib.sha256(password.encode()).hexdigest()
 
@@ -795,6 +809,16 @@ class handler(BaseHTTPRequestHandler):
             except Exception as e:
                 results["empleosperu"] = {"error": str(e)}
             self._json_response(200, results)
+
+        elif path == "/api/profile-local":
+            profile = get_local_profile()
+            if profile:
+                try:
+                    self._json_response(200, {"success": True, "profile": json.loads(profile)})
+                except Exception:
+                    self._json_response(200, {"success": True, "profile": profile})
+            else:
+                self._json_response(200, {"success": True, "profile": None})
 
         elif path == "/api/user/profile":
             auth = self.headers.get("Authorization", "")
@@ -1467,6 +1491,16 @@ Rules:
 
                 user = google_auth_user(google_info)
                 self._json_response(200, {"success": True, "user": user})
+            except Exception as e:
+                self._json_response(500, {"success": False, "error": str(e)})
+
+        elif path == "/api/profile-local":
+            try:
+                content_length = int(self.headers.get("Content-Length", 0))
+                body = json.loads(self.rfile.read(content_length)) if content_length else {}
+                profile = body.get("profile", {})
+                save_local_profile(json.dumps(profile))
+                self._json_response(200, {"success": True})
             except Exception as e:
                 self._json_response(500, {"success": False, "error": str(e)})
 
