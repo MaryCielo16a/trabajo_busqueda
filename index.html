@@ -4911,6 +4911,17 @@
                 'javascript': ['frontend', 'fullstack', 'general'], 'css': ['frontend', 'fullstack'],
                 'html': ['frontend', 'fullstack'], 'typescript': ['frontend', 'fullstack', 'backend'],
                 'angular': ['frontend', 'fullstack'],
+                'react': ['frontend', 'fullstack'],
+                'vue': ['frontend', 'fullstack'],
+                'docker': ['backend', 'fullstack', 'devops'],
+                'fastapi': ['backend', 'fullstack', 'ia'],
+                'pandas': ['data', 'ia', 'backend'],
+                'node': ['backend', 'fullstack'],
+                'django': ['backend', 'fullstack'],
+                'flask': ['backend', 'fullstack'],
+                'rest': ['backend', 'fullstack', 'frontend'],
+                'automate': ['data', 'devops', 'fullstack'],
+                'automatizacion': ['data', 'devops', 'fullstack'],
             };
 
             // Step 3: For each skill, check if any part matches the detected roles
@@ -5338,15 +5349,29 @@ body{font-family:Calibri,'Segoe UI',Arial,sans-serif;display:flex;align-items:ce
                     if (aiReview.experiencia_incluir && aiReview.experiencia_incluir.length) {
                         sortedExp = filterByAIReview(sortedExp, aiReview.experiencia_incluir, 'title');
                         const filteredExtra = filterByAIReview(sortedExtra, aiReview.experiencia_incluir, 'title');
-                        if (filteredExtra.length > 0) sortedExtra = filteredExtra;
+                        if (filteredExtra.length > 0) {
+                            sortedExtra = filteredExtra;
+                        }
+                        const jt = ((job.title || '') + ' ' + (job.requirements || '') + ' ' + (job.description || '')).toLowerCase();
+                        for (const ex of sortByRelevance(cvd.extracurricular, relevantTags)) {
+                            const tl = (ex.title || '').toLowerCase();
+                            const hasTechTag = (ex.tags || []).some(t => relevantTags.has(t));
+                            const titleMatchesJob = jt.split(/[\s,;()]+/).filter(w => w.length > 3).some(w => tl.includes(w));
+                            if ((hasTechTag || titleMatchesJob) && !sortedExtra.some(s => s.title === ex.title)) {
+                                sortedExtra.push(ex);
+                            }
+                        }
+                        sortedExtra = sortedExtra.slice(0, 3);
+                        sortedExtra.forEach(e => { if (e.roles && e.roles.length > 3) e.roles = e.roles.slice(0, 3); });
                     }
                     if (aiReview.certs_incluir && aiReview.certs_incluir.length) {
                         sortedCerts = filterByAIReview(sortedCerts, aiReview.certs_incluir, 'name');
                     }
                     if (aiReview.skills_incluir && aiReview.skills_incluir.length) {
-                        const aiFiltered = filterSkillsByAI(skills, aiReview.skills_incluir);
+                        const allSkills = Object.entries(getCVData().skills);
+                        const aiFromAll = filterSkillsByAI(allSkills, aiReview.skills_incluir);
                         const merged = [...skills];
-                        for (const af of aiFiltered) {
+                        for (const af of aiFromAll) {
                             if (!merged.some(([k]) => k === af[0])) merged.push(af);
                         }
                         skills = merged;
