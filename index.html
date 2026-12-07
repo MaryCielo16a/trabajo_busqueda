@@ -4873,70 +4873,65 @@
         }
 
         function getRelevantSkills(job) {
-            const cat = job.category || 'otro';
+            const all = Object.entries(getCVData().skills);
             const t = (job.title || '').toLowerCase();
             const desc = (job.description || '').toLowerCase();
             const req = (job.requirements || '').toLowerCase();
-            const all = Object.entries(getCVData().skills);
             const jobText = t + ' ' + desc + ' ' + req;
 
-            const skillMap = {
-                'analisis de datos': ['data'],
-                'power bi': ['data'],
-                'excel': ['data', 'qa', 'soporte'],
-                'project microsoft': ['data', 'soporte'],
-                'sap': ['data', 'soporte'],
-                'power automate': ['data', 'devops'],
-                'power apps': ['data'],
-                'salesforce': ['data', 'soporte'],
-                'apis': ['backend', 'fullstack', 'frontend'],
-                'python': ['backend', 'data', 'fullstack'],
-                'inteligencia artificial': ['data', 'backend'],
-                'base de datos': ['backend', 'fullstack', 'data'],
-                'ux/ui/figma': ['frontend', 'fullstack'],
-                'git/github': ['backend', 'fullstack', 'frontend', 'devops'],
-                'java/ spring boot': ['backend', 'fullstack'],
-                'java/spring boot': ['backend', 'fullstack'],
-                'javascript/css/html': ['frontend', 'fullstack'],
-                'typescript': ['frontend', 'fullstack', 'backend'],
+            // Step 1: Detect job roles from title + description
+            const roles = new Set();
+            if (/full[\s\-_]?stack/i.test(jobText)) { roles.add('fullstack'); roles.add('backend'); roles.add('frontend'); roles.add('general'); }
+            if (/back[\s\-_]?end|servidor|java\b|spring|python|node\.?js|django|flask|fastapi|\.net|api/i.test(jobText)) { roles.add('backend'); roles.add('general'); }
+            if (/front[\s\-_]?end|react|angular|vue|html|css|javascript|typescript|interfaz|ui\b/i.test(jobText)) { roles.add('frontend'); roles.add('general'); }
+            if (/\bdata\b|datos|analista|bi\b|power\s*bi|dashboard|tableau|excel|etl|\bsql\b|reportes?/i.test(jobText)) { roles.add('data'); }
+            if (/devops|cloud|aws|azure|docker|kubernetes|ci\/cd|infraestructura/i.test(jobText)) { roles.add('devops'); roles.add('general'); }
+            if (/\bqa\b|test|calidad|selenium/i.test(jobText)) { roles.add('qa'); }
+            if (/soporte|help\s*desk|mesa\s*de\s*ayuda|sistemas/i.test(jobText)) { roles.add('soporte'); }
+            if (/mobile|android|ios|flutter|kotlin|swift/i.test(jobText)) { roles.add('mobile'); roles.add('general'); }
+            if (/\bia\b|inteligencia\s*artificial|machine\s*learning|\bml\b|deep\s*learning|\bnlp\b/i.test(jobText)) { roles.add('ia'); }
+            if (roles.size === 0) roles.add('general');
+
+            // Step 2: Map skill keywords to roles
+            const keywordRoles = {
+                'analisis': ['data'], 'datos': ['data'], 'power bi': ['data'], 'excel': ['data', 'qa', 'soporte', 'general'],
+                'project': ['data', 'soporte', 'general'], 'sap': ['data', 'soporte'],
+                'power automate': ['data', 'devops'], 'power apps': ['data'], 'salesforce': ['data', 'soporte'],
+                'apis': ['backend', 'fullstack', 'frontend', 'general'], 'api': ['backend', 'fullstack', 'frontend', 'general'],
+                'python': ['backend', 'data', 'fullstack', 'ia', 'general'],
+                'inteligencia': ['data', 'ia', 'backend'], 'artificial': ['data', 'ia'],
+                'base': ['backend', 'fullstack', 'data', 'general'], 'postgresql': ['backend', 'fullstack', 'data'],
+                'sql': ['backend', 'fullstack', 'data'], 'ux': ['frontend', 'fullstack'], 'ui': ['frontend', 'fullstack'],
+                'figma': ['frontend', 'fullstack'], 'git': ['backend', 'fullstack', 'frontend', 'devops', 'general'],
+                'github': ['backend', 'fullstack', 'frontend', 'devops', 'general'],
+                'java': ['backend', 'fullstack'], 'spring': ['backend', 'fullstack'], 'boot': ['backend', 'fullstack'],
+                'javascript': ['frontend', 'fullstack', 'general'], 'css': ['frontend', 'fullstack'],
+                'html': ['frontend', 'fullstack'], 'typescript': ['frontend', 'fullstack', 'backend'],
                 'angular': ['frontend', 'fullstack'],
             };
 
-            // Detect categories from job title/description
-            const cats = new Set();
-            cats.add(cat);
-            if (jobText.includes('full stack') || jobText.includes('fullstack') || jobText.includes('full-stack')) { cats.add('fullstack'); cats.add('backend'); cats.add('frontend'); }
-            if (jobText.includes('backend') || jobText.includes('back-end') || jobText.includes('java') || jobText.includes('spring')) cats.add('backend');
-            if (jobText.includes('frontend') || jobText.includes('front-end') || jobText.includes('react') || jobText.includes('angular') || jobText.includes('vue')) cats.add('frontend');
-            if (jobText.includes('data') || jobText.includes('datos') || jobText.includes('analista') || jobText.includes('bi ')) cats.add('data');
-            if (jobText.includes('devops') || jobText.includes('cloud') || jobText.includes('aws')) cats.add('devops');
-
-            function getSkillCategories(key) {
-                if (skillMap[key]) return skillMap[key];
-                for (const [mk, mv] of Object.entries(skillMap)) {
-                    if (key.includes(mk) || mk.includes(key)) return mv;
-                }
-                return [];
-            }
-
+            // Step 3: For each skill, check if any part matches the detected roles
             const matched = [];
             for (const [k, v] of all) {
-                const kl = k.toLowerCase();
-                const categories = getSkillCategories(kl);
-                const fitsCategory = categories.some(c => cats.has(c));
-                const vl = (v || '').toLowerCase();
-                const skillParts = kl.split(/[\/,\s]+/).filter(w => w.length > 2);
-                const mentionedInJob = skillParts.some(w => jobText.includes(w)) ||
-                                       jobText.split(/[\s,;]+/).filter(w => w.length > 2).some(w => kl.includes(w) || vl.includes(w));
+                const parts = k.toLowerCase().split(/[\/,\s]+/).filter(w => w.length > 1);
+                let fits = false;
 
-                if (fitsCategory || mentionedInJob) {
-                    matched.push([k, v]);
+                for (const part of parts) {
+                    const partRoles = keywordRoles[part];
+                    if (partRoles && partRoles.some(r => roles.has(r))) { fits = true; break; }
                 }
+
+                if (!fits) {
+                    const kl = k.toLowerCase();
+                    const vl = (v || '').toLowerCase();
+                    const jobWords = jobText.split(/[\s,;()]+/).filter(w => w.length > 2);
+                    fits = parts.some(w => jobText.includes(w)) || jobWords.some(w => kl.includes(w) || vl.includes(w));
+                }
+
+                if (fits) matched.push([k, v]);
             }
 
-            if (matched.length < 3) {
-                return all;
-            }
+            if (matched.length < 3) return all;
             return matched;
         }
 
