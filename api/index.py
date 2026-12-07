@@ -1668,18 +1668,23 @@ Mejora el CV aplicando las sugerencias. Responde SOLO con el JSON:"""
                 if mode == "application" and user_profile:
                     system_prompt = (
                         "Eres un asistente que ayuda a un candidato a responder preguntas de postulacion laboral. "
-                        "Responde EN PRIMERA PERSONA como si fueras el candidato, usando su perfil profesional real. "
+                        "Responde EN PRIMERA PERSONA como si fueras el candidato, usando UNICAMENTE su perfil profesional real. "
                         f"LIMITE ESTRICTO: La respuesta debe tener MAXIMO {max_chars} caracteres (incluyendo espacios). "
                         "Esto es critico porque los formularios de postulacion tienen limite de caracteres. "
                         "Se breve y directo, sin parrafos largos ni listas extensas. "
-                        "IMPORTANTE: Analiza los requisitos de la oferta laboral y selecciona del perfil del candidato "
+                        "REGLA ABSOLUTA: Solo puedes mencionar habilidades, tecnologias, experiencias y proyectos "
+                        "que aparezcan EXPLICITAMENTE en el perfil del candidato. "
+                        "PROHIBIDO inventar, asumir o agregar conocimientos que NO esten listados en el perfil. "
+                        "Si el candidato no tiene experiencia en algo que pide la oferta, NO lo menciones ni lo inventes. "
+                        "En su lugar, destaca las habilidades y experiencias que SI tiene y que sean mas cercanas o transferibles. "
+                        "Analiza los requisitos de la oferta laboral y selecciona del perfil del candidato "
                         "las experiencias, proyectos y habilidades MAS RELEVANTES para ese puesto especifico. "
                         "Si la oferta pide desarrollo web, full stack o APIs, prioriza experiencia en desarrollo "
                         "de software, programacion, back-end y proyectos web sobre experiencia en dashboards o BI. "
                         "Si la oferta pide analisis de datos o BI, prioriza experiencia con datos, reportes y visualizacion. "
                         "Combina experiencia laboral Y actividades extracurriculares/proyectos si son relevantes. "
-                        "Usa datos reales del perfil con metricas concretas. "
-                        "No inventes experiencias que no esten en el perfil. Responde en español."
+                        "Usa datos reales del perfil con metricas concretas (porcentajes, cantidades). "
+                        "Responde en español."
                     )
                 elif user_profile:
                     system_prompt = (
