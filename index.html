@@ -5011,8 +5011,8 @@
             const reqText = (job.requirements || '').toLowerCase();
             const descText = (job.description || '').toLowerCase();
             return [...skills].sort((a, b) => {
-                const aParts = a[0].toLowerCase().split(/[\/,\s]+/).filter(w => w.length > 2);
-                const bParts = b[0].toLowerCase().split(/[\/,\s]+/).filter(w => w.length > 2);
+                const aParts = a[0].toLowerCase().split(/[\/,\s]+/).filter(w => w.length > 1);
+                const bParts = b[0].toLowerCase().split(/[\/,\s]+/).filter(w => w.length > 1);
                 const aScore = aParts.reduce((s, p) => s + (titleText.includes(p) ? 3 : 0) + (reqText.includes(p) ? 2 : 0) + (descText.includes(p) ? 1 : 0), 0);
                 const bScore = bParts.reduce((s, p) => s + (titleText.includes(p) ? 3 : 0) + (reqText.includes(p) ? 2 : 0) + (descText.includes(p) ? 1 : 0), 0);
                 return bScore - aScore;
