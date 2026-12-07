@@ -5337,7 +5337,8 @@ body{font-family:Calibri,'Segoe UI',Arial,sans-serif;display:flex;align-items:ce
                     if (aiReview.perfil_profesional) perfilProfesional = aiReview.perfil_profesional;
                     if (aiReview.experiencia_incluir && aiReview.experiencia_incluir.length) {
                         sortedExp = filterByAIReview(sortedExp, aiReview.experiencia_incluir, 'title');
-                        sortedExtra = filterByAIReview(sortedExtra, aiReview.experiencia_incluir, 'title');
+                        const filteredExtra = filterByAIReview(sortedExtra, aiReview.experiencia_incluir, 'title');
+                        if (filteredExtra.length > 0) sortedExtra = filteredExtra;
                     }
                     if (aiReview.certs_incluir && aiReview.certs_incluir.length) {
                         sortedCerts = filterByAIReview(sortedCerts, aiReview.certs_incluir, 'name');
@@ -5482,7 +5483,7 @@ ${perfilProfesional ? `<div class="cv-summary">${perfilProfesional}</div>` : ''}
     </div>`).join('')}
 </div>
 
-<div class="cv-section">
+${sortedExtra.length > 0 ? `<div class="cv-section">
     <div class="cv-section-title">Actividades Extracurriculares</div>
     ${sortedExtra.map(e => `
     <div class="cv-entry">
@@ -5493,7 +5494,7 @@ ${perfilProfesional ? `<div class="cv-summary">${perfilProfesional}</div>` : ''}
         ${e.company ? `<div class="cv-entry-company">${e.company} - ${e.location}</div>` : `<div class="cv-entry-company">${e.location}</div>`}
         <ul class="cv-roles">${e.roles.map(r => `<li>${r}</li>`).join('')}</ul>
     </div>`).join('')}
-</div>
+</div>` : ''}
 
 <div class="cv-section">
     <div class="cv-section-title">Habilidades</div>
