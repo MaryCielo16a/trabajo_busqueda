@@ -5166,53 +5166,6 @@
                 let payload = url ? { url } : { text };
                 let sourceUrl = url;
 
-                if (url) {
-                    const blockedSites = ['bumeran.com', 'computrabajo.com', 'indeed.com'];
-                    const isBlocked = blockedSites.some(s => url.includes(s));
-
-                    if (isBlocked) {
-                        let proxyOk = false;
-                        try {
-                            const proxyResp = await fetch('/api/proxy?url=' + encodeURIComponent(url));
-                            if (proxyResp.ok) {
-                                const html = await proxyResp.text();
-                                const parser = new DOMParser();
-                                const doc = parser.parseFromString(html, 'text/html');
-                                doc.querySelectorAll('script,style,nav,footer,header,iframe').forEach(el => el.remove());
-                                const title = (doc.querySelector('h1') || doc.querySelector('title') || {}).textContent || '';
-                                const bodyText = doc.body ? doc.body.innerText : '';
-                                if (bodyText.length > 100) {
-                                    let source = 'externo';
-                                    if (url.includes('bumeran')) source = 'bumeran';
-                                    else if (url.includes('computrabajo')) source = 'computrabajo';
-                                    else if (url.includes('indeed')) source = 'indeed';
-                                    payload = { text: title + '\n\n' + bodyText.substring(0, 5000), source_hint: source };
-                                    proxyOk = true;
-                                }
-                            }
-                        } catch(e) {}
-
-                        if (!proxyOk) {
-                            btn.disabled = false;
-                            btn.textContent = '🔍 Analizar oferta';
-                            window._pendingExternalUrl = url;
-                            switchExternalTab('text');
-                            const textArea = document.getElementById('externalJobText');
-                            textArea.value = '';
-                            textArea.placeholder = '⚠️ Esta plataforma bloquea la extracción automática.\n\n1. Abre la oferta en tu navegador\n2. Selecciona TODO el texto de la página (Ctrl+A)\n3. Cópialo (Ctrl+C) y pégalo aquí (Ctrl+V)\n\nEl sistema detectará automáticamente el título, descripción y requisitos.';
-                            textArea.focus();
-                            const notice = document.createElement('div');
-                            notice.id = 'pasteNotice';
-                            notice.style.cssText = 'background:#fff3cd;color:#856404;padding:10px 15px;border-radius:8px;margin-bottom:10px;font-size:14px;border:1px solid #ffc107;';
-                            notice.innerHTML = '⚠️ <b>Esta plataforma bloquea la extracción automática.</b> Copia todo el texto de la oferta desde la página y pégalo arriba. La URL se guardará automáticamente.';
-                            const existing = document.getElementById('pasteNotice');
-                            if (existing) existing.remove();
-                            textArea.parentElement.insertBefore(notice, textArea);
-                            return;
-                        }
-                    }
-                }
-
                 if (!url && window._pendingExternalUrl) {
                     sourceUrl = window._pendingExternalUrl;
                     let source = 'externo';
@@ -5231,6 +5184,25 @@
                     body: JSON.stringify(payload)
                 });
                 const data = await resp.json();
+
+                if (!data.success && url) {
+                    btn.disabled = false;
+                    btn.textContent = '🔍 Analizar oferta';
+                    window._pendingExternalUrl = url;
+                    switchExternalTab('text');
+                    const textArea = document.getElementById('externalJobText');
+                    textArea.value = '';
+                    textArea.placeholder = '⚠️ No se pudo extraer automáticamente.\n\n1. Abre la oferta en tu navegador\n2. Selecciona TODO el texto (Ctrl+A)\n3. Cópialo (Ctrl+C) y pégalo aquí (Ctrl+V)\n\nEl sistema detectará título, descripción y requisitos.';
+                    textArea.focus();
+                    const notice = document.createElement('div');
+                    notice.id = 'pasteNotice';
+                    notice.style.cssText = 'background:#fff3cd;color:#856404;padding:10px 15px;border-radius:8px;margin-bottom:10px;font-size:14px;border:1px solid #ffc107;';
+                    notice.innerHTML = '⚠️ <b>No se pudo extraer automáticamente.</b> Copia todo el texto de la oferta desde la página y pégalo arriba. La URL se guardará para "Ver oferta original".';
+                    const existing = document.getElementById('pasteNotice');
+                    if (existing) existing.remove();
+                    textArea.parentElement.insertBefore(notice, textArea);
+                    return;
+                }
 
                 if (data.success && data.job) {
                     currentExternalJob = data.job;

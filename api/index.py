@@ -63,13 +63,18 @@ HEADERS = {
 }
 
 
-def scrapingbee_get(url, timeout=30):
+def scrapingbee_get(url, timeout=30, render_js=False, premium_proxy=False):
     if not SCRAPINGBEE_API_KEY:
         return None
     try:
         resp = requests.get(
             "https://app.scrapingbee.com/api/v1/",
-            params={"api_key": SCRAPINGBEE_API_KEY, "url": url, "render_js": "false", "premium_proxy": "false"},
+            params={
+                "api_key": SCRAPINGBEE_API_KEY,
+                "url": url,
+                "render_js": "true" if render_js else "false",
+                "premium_proxy": "true" if premium_proxy else "false",
+            },
             timeout=timeout,
         )
         return resp
@@ -1813,75 +1818,43 @@ Mejora el CV aplicando las sugerencias. Responde SOLO con el JSON:"""
                     extracted_via_api = False
 
                     if "bumeran.com" in hostname:
-                        import re as _re
-                        aviso_match = _re.search(r'-(\d{5,})\.html', url)
-                        if aviso_match:
-                            aviso_id = aviso_match.group(1)
-                            api_url = f"https://www.bumeran.com.pe/api/avisos/{aviso_id}"
-                            bm_headers = {**HEADERS, "x-site-id": "BMPE", "Accept": "application/json, text/plain, */*", "Referer": "https://www.bumeran.com.pe/", "Origin": "https://www.bumeran.com.pe"}
-                            api_resp = None
-                            try:
-                                if cloudscraper:
-                                    scraper = cloudscraper.create_scraper()
-                                    api_resp = scraper.get(api_url, headers=bm_headers, timeout=15)
-                                if not api_resp or api_resp.status_code != 200:
-                                    api_resp = requests.get(api_url, headers=bm_headers, timeout=10)
-                                if not api_resp or api_resp.status_code != 200:
-                                    api_resp = scrapingbee_get(api_url, timeout=15)
-                            except Exception:
-                                pass
-
-                            if api_resp and api_resp.status_code == 200:
-                                try:
-                                    aviso = api_resp.json()
-                                except Exception:
-                                    aviso = {}
-                                if aviso:
-                                    job_data["title"] = aviso.get("titulo", "")[:200]
-                                    job_data["company"] = aviso.get("empresa", {}).get("nombre", "") if isinstance(aviso.get("empresa"), dict) else str(aviso.get("empresa", ""))
-                                    job_data["company"] = job_data["company"][:200]
-                                    desc_parts = []
-                                    for field in ["detalle", "descripcion"]:
-                                        val = aviso.get(field, "")
-                                        if val:
-                                            clean = BeautifulSoup(str(val), "html.parser").get_text(separator="\n", strip=True)
-                                            if clean:
-                                                desc_parts.append(clean)
-                                    job_data["description"] = "\n\n".join(desc_parts)[:4000]
-                                    req_parts = []
-                                    for field in ["requisitos", "requisitosMinimos", "otrosRequisitos"]:
-                                        val = aviso.get(field, "")
-                                        if val:
-                                            clean = BeautifulSoup(str(val), "html.parser").get_text(separator="\n", strip=True)
-                                            if clean:
-                                                req_parts.append(clean)
-                                    job_data["requirements"] = "\n\n".join(req_parts)[:2000]
-                                    loc = aviso.get("localizacion", "") or aviso.get("ubicacion", "")
-                                    if isinstance(loc, dict):
-                                        loc = loc.get("nombre", "") or loc.get("detalle", "")
-                                    job_data["location"] = str(loc)[:200]
-                                    job_data["source"] = "bumeran"
-                                    extracted_via_api = True
-
-                        if not extracted_via_api:
-                            bm_resp = scrapingbee_get(url, timeout=20)
-                            if not bm_resp or bm_resp.status_code != 200:
-                                if cloudscraper:
-                                    try:
-                                        scraper = cloudscraper.create_scraper()
-                                        bm_resp = scraper.get(url, headers=HEADERS, timeout=15)
-                                    except Exception:
-                                        pass
-                            if bm_resp and bm_resp.status_code == 200:
-                                soup = BeautifulSoup(bm_resp.content, "html.parser")
-                                h1 = soup.find("h1")
-                                if h1:
-                                    job_data["title"] = h1.get_text(strip=True)[:200]
-                                body_text = soup.get_text(separator="\n", strip=True)
-                                if len(body_text) > 100:
-                                    job_data["description"] = body_text[:4000]
-                                    job_data["source"] = "bumeran"
-                                    extracted_via_api = True
+                        bm_resp = scrapingbee_get(url, timeout=30, render_js=True, premium_proxy=True)
+                        if bm_resp and bm_resp.status_code == 200:
+                            soup = BeautifulSoup(bm_resp.content, "html.parser")
+                            for tag in soup.find_all(["script", "style", "nav", "footer", "iframe"]):
+                                tag.decompose()
+                            h1 = soup.find("h1")
+                            if h1:
+                                job_data["title"] = h1.get_text(strip=True)[:200]
+                            company_el = soup.find("h3") or soup.find("a", {"class": lambda c: c and "company" in str(c).lower()})
+                            if company_el:
+                                job_data["company"] = company_el.get_text(strip=True)[:200]
+                            desc_section = soup.find("div", {"class": lambda c: c and any(x in str(c).lower() for x in ["description", "detalle", "aviso"])})
+                            if desc_section:
+                                job_data["description"] = desc_section.get_text(separator="\n", strip=True)[:4000]
+                            else:
+                                main = soup.find("main") or soup.find("article")
+                                if main:
+                                    job_data["description"] = main.get_text(separator="\n", strip=True)[:4000]
+                                else:
+                                    body_text = soup.get_text(separator="\n", strip=True)
+                                    if len(body_text) > 200:
+                                        job_data["description"] = body_text[:4000]
+                            req_heading = soup.find(string=lambda s: s and any(w in s.lower() for w in ["requisitos", "requerimientos", "perfil"]))
+                            if req_heading:
+                                parent = req_heading.find_parent()
+                                if parent:
+                                    nxt = parent.find_next_sibling()
+                                    if nxt:
+                                        job_data["requirements"] = nxt.get_text(separator="\n", strip=True)[:2000]
+                                    else:
+                                        job_data["requirements"] = parent.get_text(separator="\n", strip=True)[:2000]
+                            loc_el = soup.find(string=lambda s: s and any(w in s.lower() for w in ["lima", "arequipa", "cusco", "peru"]))
+                            if loc_el:
+                                job_data["location"] = loc_el.strip()[:200]
+                            job_data["source"] = "bumeran"
+                            if job_data["description"]:
+                                extracted_via_api = True
 
                     if "computrabajo.com" in hostname and not extracted_via_api:
                         try:
