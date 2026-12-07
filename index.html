@@ -5357,8 +5357,12 @@ body{font-family:Calibri,'Segoe UI',Arial,sans-serif;display:flex;align-items:ce
             skills = sortSkillsByJobRelevance(skills, job);
 
             if (!perfilProfesional) {
-                const topSkills = skills.slice(0, 5).map(([k]) => k.split('/')[0].trim()).join(', ');
-                perfilProfesional = `Estudiante de Ingenieria de Sistemas con experiencia en ${topSkills}. Enfocada en desarrollo de soluciones tecnologicas y optimizacion de procesos.`;
+                const jobText = ((job.title || '') + ' ' + (job.requirements || '') + ' ' + (job.description || '')).toLowerCase();
+                const matchedSkills = skills.filter(([k]) => {
+                    return k.toLowerCase().split(/[\/,\s]+/).some(p => p.length > 2 && jobText.includes(p));
+                }).slice(0, 5).map(([k]) => k.split('/')[0].trim());
+                const skillList = matchedSkills.length >= 3 ? matchedSkills.join(', ') : skills.slice(0, 4).map(([k]) => k.split('/')[0].trim()).join(', ');
+                perfilProfesional = `Estudiante de Ingenieria de Sistemas con experiencia en ${skillList}. Enfocada en desarrollo de soluciones tecnologicas y optimizacion de procesos.`;
             }
 
             const reviewJSON = JSON.stringify(aiReview);
