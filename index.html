@@ -2060,6 +2060,13 @@
             <p class="filter-info">Click en un filtro para activar/desactivar. La X lo elimina. Estos filtros se usan en la busqueda automatica diaria.</p>
         </div>
 
+        <!-- Historial de Postulaciones -->
+        <div class="external-cv-section" style="margin-bottom:20px;">
+            <h2>📋 Historial de Postulaciones</h2>
+            <p>Registro de las ofertas a las que has postulado. Pregúntale al asistente por el nombre de la empresa para recordar los detalles.</p>
+            <div id="applicationHistory" style="max-height:300px;overflow-y:auto;border:1px solid var(--border-color,#e0e0e0);border-radius:8px;background:var(--card-bg,white);"></div>
+        </div>
+
         <!-- Generar CV desde oferta externa -->
         <div class="external-cv-section">
             <h2>🌐 Generar CV desde oferta externa</h2>
@@ -2102,6 +2109,7 @@
                         <a id="extBtnViewSite" href="#" target="_blank" style="display:none;">🌐 Ver oferta original</a>
                         <button onclick="generateCVFromExternal()">📄 Generar CV</button>
                         <a id="extBtnApply" href="#" target="_blank" style="display:none;">🚀 Postular</a>
+                        <button id="extBtnMarkApplied" onclick="markExternalAsApplied()" style="display:none;background:#4caf50;color:white;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:bold;">✅ Marcar como postulado</button>
                     </div>
 
                     <div class="ext-qa-section">
@@ -2659,7 +2667,9 @@
                     title: job ? job.title : '',
                     company: job ? job.company : '',
                     date: new Date().toLocaleDateString('es-PE'),
-                    source: job ? job.source : ''
+                    url: job ? job.url : '',
+                    source: job ? job.source : '',
+                    description: job ? (job.description || '').substring(0, 500) : ''
                 };
             }
             localStorage.setItem('applied_jobs', JSON.stringify(applied));
@@ -2668,6 +2678,72 @@
 
         function isApplied(jobId) {
             return !!getAppliedJobs()[jobId];
+        }
+
+        function markExternalAsApplied() {
+            if (!currentExternalJob) return;
+            const applied = getAppliedJobs();
+            const extId = 'ext_' + (currentExternalJob.url || currentExternalJob.title || '').replace(/[^a-zA-Z0-9]/g, '').substring(0, 40);
+            if (applied[extId]) {
+                delete applied[extId];
+            } else {
+                applied[extId] = {
+                    title: currentExternalJob.title || '',
+                    company: currentExternalJob.company || '',
+                    date: new Date().toLocaleDateString('es-PE'),
+                    url: currentExternalJob.url || '',
+                    source: 'externo',
+                    description: (currentExternalJob.description || '').substring(0, 500),
+                    requirements: (currentExternalJob.requirements || '').substring(0, 500)
+                };
+            }
+            localStorage.setItem('applied_jobs', JSON.stringify(applied));
+            updateExtAppliedBtn();
+            renderApplicationHistory();
+        }
+
+        function updateExtAppliedBtn() {
+            const btn = document.getElementById('extBtnMarkApplied');
+            if (!btn || !currentExternalJob) { if (btn) btn.style.display = 'none'; return; }
+            const extId = 'ext_' + (currentExternalJob.url || currentExternalJob.title || '').replace(/[^a-zA-Z0-9]/g, '').substring(0, 40);
+            const isMarked = !!getAppliedJobs()[extId];
+            btn.style.display = 'inline-block';
+            btn.textContent = isMarked ? '↩ Desmarcar postulado' : '✅ Marcar como postulado';
+            btn.style.background = isMarked ? '#78909c' : '#4caf50';
+        }
+
+        function renderApplicationHistory() {
+            const container = document.getElementById('applicationHistory');
+            if (!container) return;
+            const applied = getAppliedJobs();
+            const entries = Object.entries(applied).sort((a, b) => {
+                const da = a[1].date || '', db = b[1].date || '';
+                return db.localeCompare(da);
+            });
+            if (entries.length === 0) {
+                container.innerHTML = '<p style="color:var(--text-secondary,#888);text-align:center;padding:20px;">No hay postulaciones registradas. Marca ofertas como postuladas para verlas aquí.</p>';
+                return;
+            }
+            container.innerHTML = entries.map(([id, info]) => `
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--border-color,#e0e0e0);gap:8px;">
+                    <div style="flex:1;min-width:0;">
+                        <div style="font-weight:bold;color:var(--text-primary,#333);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(info.title || 'Sin título')}</div>
+                        <div style="font-size:12px;color:var(--text-secondary,#666);">${escapeHtml(info.company || 'Empresa no especificada')} • ${info.date || ''} • <span style="text-transform:uppercase;font-size:10px;background:#e3f2fd;padding:1px 6px;border-radius:4px;">${info.source || 'web'}</span></div>
+                    </div>
+                    <div style="display:flex;gap:6px;flex-shrink:0;">
+                        ${info.url ? `<a href="${escapeHtml(info.url)}" target="_blank" style="font-size:11px;padding:4px 8px;background:#667eea;color:white;border-radius:6px;text-decoration:none;">🔗 Ver</a>` : ''}
+                        <button onclick="removeApplication('${escapeHtml(id)}')" style="font-size:11px;padding:4px 8px;background:#ef5350;color:white;border:none;border-radius:6px;cursor:pointer;">✕</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function removeApplication(id) {
+            const applied = getAppliedJobs();
+            delete applied[id];
+            localStorage.setItem('applied_jobs', JSON.stringify(applied));
+            renderApplicationHistory();
+            renderJobs();
         }
 
         function getHiddenJobs() {
@@ -2784,6 +2860,7 @@
         }
 
         function renderJobs() {
+            renderApplicationHistory();
             const remoteOnly = document.getElementById('remoteOnly').checked;
             let jobs = getStoredJobs();
             const hiddenMap = getHiddenJobs();
@@ -5131,6 +5208,7 @@
 
                     const viewBtn = document.getElementById('extBtnViewSite');
                     const applyBtn = document.getElementById('extBtnApply');
+                    const markBtn = document.getElementById('extBtnMarkApplied');
                     if (url) {
                         viewBtn.href = url;
                         viewBtn.style.display = 'inline-block';
@@ -5140,6 +5218,7 @@
                         viewBtn.style.display = 'none';
                         applyBtn.style.display = 'none';
                     }
+                    updateExtAppliedBtn();
 
                     document.getElementById('extQaAnswers').innerHTML = '';
                     document.getElementById('extQaCustomInput').value = '';
@@ -5943,12 +6022,30 @@ function reReviewCV() {
                 ${cvd.education && cvd.education.length > 0 ? 'Tienes ' + cvd.education.length + ' registro(s) de formacion.' : 'Agrega tu formacion en Mi Perfil!'}`;
             }
 
-            if (q.includes('postul') || q.includes('aplique') || q.includes('aplicado') || q.includes('ya postule')) {
+            if (q.includes('postul') || q.includes('aplique') || q.includes('aplicado') || q.includes('ya postule') || q.includes('historial')) {
                 const applied = getAppliedJobs();
-                const count = Object.keys(applied).length;
+                const entries = Object.entries(applied);
+                const count = entries.length;
                 if (count === 0) return 'Aun no has marcado ninguna oferta como postulada. Cuando postules a una oferta, haz click en "Marcar como postulado" para llevar el control.';
-                const entries = Object.entries(applied).slice(-5);
-                const list = entries.map(([id, info]) => `- <b>${escapeHtml(info.title||'')}</b> (${info.date||''})`).join('<br>');
+
+                const companyMatch = entries.filter(([id, info]) => {
+                    const company = (info.company || '').toLowerCase();
+                    const title = (info.title || '').toLowerCase();
+                    return q.split(/\s+/).filter(w => w.length > 2).some(w => company.includes(w) || title.includes(w));
+                });
+
+                if (companyMatch.length > 0 && companyMatch.length < count) {
+                    const list = companyMatch.map(([id, info]) => {
+                        let detail = `<b>${escapeHtml(info.title||'')}</b> en <b>${escapeHtml(info.company||'N/A')}</b> (${info.date||''})`;
+                        if (info.url) detail += ` — <a href="${escapeHtml(info.url)}" target="_blank">ver oferta</a>`;
+                        if (info.description) detail += `<br><span style="font-size:12px;color:#666">${escapeHtml(info.description.substring(0, 200))}...</span>`;
+                        return detail;
+                    }).join('<br><br>');
+                    return `Encontre ${companyMatch.length} postulacion(es) relacionadas:<br><br>${list}`;
+                }
+
+                const recent = entries.slice(-8).reverse();
+                const list = recent.map(([id, info]) => `- <b>${escapeHtml(info.title||'')}</b> en ${escapeHtml(info.company||'N/A')} (${info.date||''})`).join('<br>');
                 return `Has postulado a <b>${count}</b> oferta(s). Ultimas postulaciones:<br>${list}`;
             }
 
