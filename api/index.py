@@ -1326,7 +1326,8 @@ Reglas:
 - Excluye experiencia claramente irrelevante (ej: voluntariado de animales para puesto de programacion)
 - Para skills_incluir: se GENEROSO. Incluye TODAS las habilidades que tengan alguna relacion con el puesto. Para puestos Full Stack incluye habilidades de backend Y frontend Y bases de datos Y herramientas generales. Para puestos de datos incluye analisis, BI, bases de datos Y programacion. En caso de duda, INCLUYE la habilidad. Es mejor incluir una habilidad de mas que excluir una relevante
 - El perfil_profesional debe ser EXACTAMENTE 2 lineas que respondan: Quien eres? Que dominas? Que valor generas? Usa esta estructura: [Rol o Especialidad] + [Stack tecnico / Herramientas clave] + [Enfoque de negocio o valor que aportas]. Ejemplo: "Estudiante de Ingenieria de Sistemas especializada en Data Intelligence y automatizacion de procesos. Manejo de Power BI, Salesforce, SQL y Power Automate orientado a optimizar KPIs comerciales y reducir tiempos operativos." NUNCA usar tercera persona. NO usar frases como "Busco aplicar" ni "Soy una practicante". Ir directo al valor con sustantivos de accion
-- El titulo_sugerido debe coincidir con el nombre del puesto al que postula
+- El titulo_sugerido debe ser EXACTAMENTE el nombre del puesto de la oferta laboral (sin la ubicacion ni "remoto"). Ejemplo: si la oferta es "Desarrollador Junior Full Stack - APIs, Automatizacion e IA - Remote - Lima" el titulo debe ser "Desarrollador Junior Full Stack - APIs, Automatizacion e IA"
+- Para experiencia_incluir: incluye actividades extracurriculares que tengan relacion con el puesto (ej: desarrollo backend para puesto fullstack). Excluye las claramente irrelevantes (ej: blockchain para puesto de automatizacion)
 - Maximo 3 items en alineamiento, estructura y mejoras
 - Responde SOLO con el JSON, sin markdown ni explicaciones"""
 

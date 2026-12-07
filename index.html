@@ -4837,7 +4837,10 @@
 
         // ---- CV GENERATOR ----
         function getJobProfileTitle(job) {
-            const t = (job.title || '').toLowerCase();
+            const raw = (job.title || '').trim();
+            const cleaned = raw.replace(/\s*[-–—]\s*(remoto|remote|lima|peru|perú|lat(in)?\s*am(erica|érica)?|chaclacayo|san\s+isidro|miraflores|surco|lince|magdalena|jesús\s+maría).*$/i, '').trim();
+            if (cleaned.length >= 10 && cleaned.length <= 80) return cleaned;
+            const t = raw.toLowerCase();
             if (t.includes('data') || t.includes('datos') || t.includes('analista') || t.includes('bi')) return 'Analista de Datos e Inteligencia de Negocios';
             if (t.includes('frontend') || t.includes('front-end') || t.includes('react') || t.includes('vue') || t.includes('angular')) return 'Desarrolladora Frontend';
             if (t.includes('fullstack') || t.includes('full stack') || t.includes('full-stack')) return 'Desarrolladora Full Stack';
@@ -5000,6 +5003,17 @@
                     const incL = inc.toLowerCase();
                     return val.includes(incL) || incL.includes(val);
                 });
+            });
+        }
+
+        function sortSkillsByJobRelevance(skills, job) {
+            const jobText = ((job.title || '') + ' ' + (job.description || '') + ' ' + (job.requirements || '')).toLowerCase();
+            return [...skills].sort((a, b) => {
+                const aParts = a[0].toLowerCase().split(/[\/,\s]+/).filter(w => w.length > 1);
+                const bParts = b[0].toLowerCase().split(/[\/,\s]+/).filter(w => w.length > 1);
+                const aMatch = aParts.some(p => jobText.includes(p)) ? 1 : 0;
+                const bMatch = bParts.some(p => jobText.includes(p)) ? 1 : 0;
+                return bMatch - aMatch;
             });
         }
 
@@ -5336,6 +5350,13 @@ body{font-family:Calibri,'Segoe UI',Arial,sans-serif;display:flex;align-items:ce
                     }
                 }
             } catch(e) { /* fallback: use all data */ }
+
+            skills = sortSkillsByJobRelevance(skills, job);
+
+            if (!perfilProfesional) {
+                const topSkills = skills.slice(0, 5).map(([k]) => k.split('/')[0].trim()).join(', ');
+                perfilProfesional = `Estudiante de Ingenieria de Sistemas con experiencia en ${topSkills}. Enfocada en desarrollo de soluciones tecnologicas y optimizacion de procesos.`;
+            }
 
             const reviewJSON = JSON.stringify(aiReview);
 
