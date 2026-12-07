@@ -4876,7 +4876,9 @@
             const cat = job.category || 'otro';
             const t = (job.title || '').toLowerCase();
             const desc = (job.description || '').toLowerCase();
+            const req = (job.requirements || '').toLowerCase();
             const all = Object.entries(getCVData().skills);
+            const jobText = t + ' ' + desc + ' ' + req;
 
             const skillMap = {
                 'analisis de datos': ['data'],
@@ -4900,6 +4902,15 @@
                 'angular': ['frontend', 'fullstack'],
             };
 
+            // Detect categories from job title/description
+            const cats = new Set();
+            cats.add(cat);
+            if (jobText.includes('full stack') || jobText.includes('fullstack') || jobText.includes('full-stack')) { cats.add('fullstack'); cats.add('backend'); cats.add('frontend'); }
+            if (jobText.includes('backend') || jobText.includes('back-end') || jobText.includes('java') || jobText.includes('spring')) cats.add('backend');
+            if (jobText.includes('frontend') || jobText.includes('front-end') || jobText.includes('react') || jobText.includes('angular') || jobText.includes('vue')) cats.add('frontend');
+            if (jobText.includes('data') || jobText.includes('datos') || jobText.includes('analista') || jobText.includes('bi ')) cats.add('data');
+            if (jobText.includes('devops') || jobText.includes('cloud') || jobText.includes('aws')) cats.add('devops');
+
             function getSkillCategories(key) {
                 if (skillMap[key]) return skillMap[key];
                 for (const [mk, mv] of Object.entries(skillMap)) {
@@ -4912,17 +4923,18 @@
             for (const [k, v] of all) {
                 const kl = k.toLowerCase();
                 const categories = getSkillCategories(kl);
-                const fitsCategory = categories.includes(cat);
+                const fitsCategory = categories.some(c => cats.has(c));
                 const vl = (v || '').toLowerCase();
-                const jobWords = (t + ' ' + desc).split(/[\s,;]+/).filter(w => w.length > 2);
-                const mentionedInJob = jobWords.some(w => kl.includes(w) || vl.includes(w));
+                const skillParts = kl.split(/[\/,\s]+/).filter(w => w.length > 2);
+                const mentionedInJob = skillParts.some(w => jobText.includes(w)) ||
+                                       jobText.split(/[\s,;]+/).filter(w => w.length > 2).some(w => kl.includes(w) || vl.includes(w));
 
                 if (fitsCategory || mentionedInJob) {
                     matched.push([k, v]);
                 }
             }
 
-            if (matched.length === 0) {
+            if (matched.length < 3) {
                 return all;
             }
             return matched;
