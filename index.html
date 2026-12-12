@@ -5193,15 +5193,17 @@
                     switchExternalTab('text');
                     const textArea = document.getElementById('externalJobText');
                     textArea.value = '';
-                    textArea.placeholder = '⚠️ No se pudo extraer automáticamente.\n\n1. Abre la oferta en tu navegador\n2. Selecciona TODO el texto (Ctrl+A)\n3. Cópialo (Ctrl+C) y pégalo aquí (Ctrl+V)\n\nEl sistema detectará título, descripción y requisitos.';
-                    textArea.focus();
+                    textArea.placeholder = 'Pega aquí el texto copiado de la oferta laboral...\n\nInstrucciones:\n1. Ve a la página de la oferta en tu navegador\n2. Selecciona TODO el texto (Ctrl+A)\n3. Cópialo (Ctrl+C)\n4. Pégalo aquí (Ctrl+V)\n5. Click en Analizar';
+                    textArea.style.minHeight = '150px';
+                    const existing = document.getElementById('pasteNotice');
+                    if (existing) existing.remove();
                     const notice = document.createElement('div');
                     notice.id = 'pasteNotice';
                     notice.style.cssText = 'background:#fff3cd;color:#856404;padding:10px 15px;border-radius:8px;margin-bottom:10px;font-size:14px;border:1px solid #ffc107;';
-                    notice.innerHTML = '⚠️ <b>No se pudo extraer automáticamente.</b> Copia todo el texto de la oferta desde la página y pégalo arriba. La URL se guardará para "Ver oferta original".';
-                    const existing = document.getElementById('pasteNotice');
-                    if (existing) existing.remove();
-                    textArea.parentElement.insertBefore(notice, textArea);
+                    notice.innerHTML = '⚠️ <b>No se pudo extraer la oferta automáticamente.</b><br>Abre la oferta en Bumeran, selecciona todo el texto de la página (<b>Ctrl+A</b>), cópialo (<b>Ctrl+C</b>) y pégalo en el cuadro de abajo (<b>Ctrl+V</b>). La URL ya está guardada.';
+                    const textInputDiv = document.getElementById('externalTextInput');
+                    textInputDiv.parentElement.insertBefore(notice, textInputDiv);
+                    textArea.focus();
                     return;
                 }
 
