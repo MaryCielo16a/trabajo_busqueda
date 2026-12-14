@@ -3648,6 +3648,8 @@
 
         function buildProfileSummary(cv) {
             let s = `Nombre: ${cv.name}\n`;
+            if (cv.salary_expectation) s += `Expectativa salarial: S/. ${cv.salary_expectation}\n`;
+            if (cv.availability) s += `Disponibilidad: ${cv.availability}\n`;
             if (cv.education && cv.education.length) {
                 s += 'FORMACION ACADEMICA (carrera y grado del candidato):\n';
                 cv.education.forEach(e => { s += `- ${e.title}${e.detail ? ', ' + e.detail : ''} (${e.date})\n`; });
@@ -3752,6 +3754,14 @@
                     <div><label>Telefono</label><input id="pi_phone" value="${escapeHtml(data.phone)}" onchange="updatePersonal()"></div>
                     <div><label>LinkedIn</label><input id="pi_linkedin" value="${escapeHtml(data.linkedin)}" onchange="updatePersonal()"></div>
                 </div>
+                <div class="profile-info-row">
+                    <div><label>Expectativa salarial (S/.)</label><input id="pi_salary" type="number" placeholder="Ej: 1500" value="${escapeHtml(data.salary_expectation || '')}" onchange="updatePersonal()"></div>
+                    <div><label>Disponibilidad</label><select id="pi_availability" onchange="updatePersonal()">
+                        <option value="inmediata" ${(data.availability||'inmediata')==='inmediata'?'selected':''}>Inmediata</option>
+                        <option value="2 semanas" ${data.availability==='2 semanas'?'selected':''}>En 2 semanas</option>
+                        <option value="1 mes" ${data.availability==='1 mes'?'selected':''}>En 1 mes</option>
+                    </select></div>
+                </div>
             `;
         }
 
@@ -3761,6 +3771,8 @@
             data.email = document.getElementById('pi_email').value;
             data.phone = document.getElementById('pi_phone').value;
             data.linkedin = document.getElementById('pi_linkedin').value;
+            data.salary_expectation = document.getElementById('pi_salary').value;
+            data.availability = document.getElementById('pi_availability').value;
             saveCVData(data);
         }
 

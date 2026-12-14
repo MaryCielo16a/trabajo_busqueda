@@ -1688,7 +1688,10 @@ Mejora el CV aplicando las sugerencias. Responde SOLO con el JSON:"""
                         "6. Usa metricas concretas del perfil (porcentajes, cantidades) cuando existan.\n"
                         "7. Selecciona las experiencias mas relevantes para el puesto especifico.\n"
                         "8. Para preguntas sobre carrera, grado academico o formacion: usa EXACTAMENTE "
-                        "lo que dice la seccion 'FORMACION ACADEMICA' del perfil. NO inventes carreras."
+                        "lo que dice la seccion 'FORMACION ACADEMICA' del perfil. NO inventes carreras.\n"
+                        "9. Para preguntas sobre expectativa salarial o disponibilidad: si el perfil incluye "
+                        "'Expectativa salarial' o 'Disponibilidad', usa esos datos exactos. "
+                        "Responde de forma directa y honesta, sin rodeos."
                     )
                 elif user_profile:
                     system_prompt = (
