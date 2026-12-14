@@ -5532,7 +5532,7 @@ body{font-family:Calibri,'Segoe UI',Arial,sans-serif;display:flex;align-items:ce
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<title>CV - ${cvd.name} - ${escapeHtml(job.title)}</title>
+<title>CV - ${cvd.name} - ${escapeHtml((job.title || '').substring(0, 60).replace(/[^a-zA-Z0-9áéíóúñÁÉÍÓÚÑüÜ\s\-_(),]/g, '').trim())}</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Calibri:wght@400;700&display=swap');
 * { margin: 0; padding: 0; box-sizing: border-box; }
