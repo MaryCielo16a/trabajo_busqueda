@@ -3648,6 +3648,10 @@
 
         function buildProfileSummary(cv) {
             let s = `Nombre: ${cv.name}\n`;
+            if (cv.education && cv.education.length) {
+                s += 'FORMACION ACADEMICA (carrera y grado del candidato):\n';
+                cv.education.forEach(e => { s += `- ${e.title}${e.detail ? ', ' + e.detail : ''} (${e.date})\n`; });
+            }
             if (cv.skills) {
                 s += 'HABILIDADES Y TECNOLOGIAS DEL CANDIDATO (usar estas como referencia principal):\n';
                 Object.entries(cv.skills).filter(([k,v]) => v).forEach(([k,v]) => {
@@ -3667,10 +3671,6 @@
                     s += `- ${e.title}${e.company ? ' en ' + e.company : ''} (${e.date})\n`;
                     if (e.roles) e.roles.forEach(r => { s += `  * ${r}\n`; });
                 });
-            }
-            if (cv.education && cv.education.length) {
-                s += 'Educacion:\n';
-                cv.education.forEach(e => { s += `- ${e.title}${e.detail ? ', ' + e.detail : ''} (${e.date})\n`; });
             }
             if (cv.certifications && cv.certifications.length) {
                 s += 'Certificaciones: ' + cv.certifications.map(c => c.name).join(', ') + '\n';

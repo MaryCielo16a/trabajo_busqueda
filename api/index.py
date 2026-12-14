@@ -1686,7 +1686,9 @@ Mejora el CV aplicando las sugerencias. Responde SOLO con el JSON:"""
                         "5. NO inventes: scikit-learn, NLP, machine learning, testing, DevOps, Docker, ni NADA "
                         "que no este escrito en el perfil.\n"
                         "6. Usa metricas concretas del perfil (porcentajes, cantidades) cuando existan.\n"
-                        "7. Selecciona las experiencias mas relevantes para el puesto especifico."
+                        "7. Selecciona las experiencias mas relevantes para el puesto especifico.\n"
+                        "8. Para preguntas sobre carrera, grado academico o formacion: usa EXACTAMENTE "
+                        "lo que dice la seccion 'FORMACION ACADEMICA' del perfil. NO inventes carreras."
                     )
                 elif user_profile:
                     system_prompt = (
@@ -1703,7 +1705,7 @@ Mejora el CV aplicando las sugerencias. Responde SOLO con el JSON:"""
 
                 user_msg = f"Oferta laboral:\n{job_context}\n\n"
                 if user_profile:
-                    user_msg += f"Perfil del candidato:\n{user_profile[:2000]}\n\n"
+                    user_msg += f"Perfil del candidato:\n{user_profile[:4000]}\n\n"
                 if mode == "application":
                     user_msg += f"Pregunta de la postulacion que el candidato debe responder: {question}"
                 else:
