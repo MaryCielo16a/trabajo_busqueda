@@ -2680,10 +2680,15 @@
             return !!getAppliedJobs()[jobId];
         }
 
+        function getExtJobId(job) {
+            if (!job) return '';
+            return job.id || ('ext_' + (job.url || job.title || '').replace(/[^a-zA-Z0-9]/g, '').substring(0, 40));
+        }
+
         function markExternalAsApplied() {
             if (!currentExternalJob) return;
             const applied = getAppliedJobs();
-            const extId = 'ext_' + (currentExternalJob.url || currentExternalJob.title || '').replace(/[^a-zA-Z0-9]/g, '').substring(0, 40);
+            const extId = getExtJobId(currentExternalJob);
             if (applied[extId]) {
                 delete applied[extId];
             } else {
@@ -2705,7 +2710,7 @@
         function updateExtAppliedBtn() {
             const btn = document.getElementById('extBtnMarkApplied');
             if (!btn || !currentExternalJob) { if (btn) btn.style.display = 'none'; return; }
-            const extId = 'ext_' + (currentExternalJob.url || currentExternalJob.title || '').replace(/[^a-zA-Z0-9]/g, '').substring(0, 40);
+            const extId = getExtJobId(currentExternalJob);
             const isMarked = !!getAppliedJobs()[extId];
             btn.style.display = 'inline-block';
             btn.textContent = isMarked ? '↩ Desmarcar postulado' : '✅ Marcar como postulado';
