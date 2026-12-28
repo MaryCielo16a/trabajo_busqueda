@@ -5855,8 +5855,8 @@ function renderReview(review) {
     html += '</div>';
     if (improvementCount < MAX_IMPROVEMENTS) {
         html += '<div style="text-align:center;margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">';
-        html += '<button style="font-size:11px;padding:4px 10px;border:1px solid #ccc;border-radius:6px;background:#fff;cursor:pointer;" onclick="toggleAllChecks(true)">☑ Marcar todos</button>';
-        html += '<button style="font-size:11px;padding:4px 10px;border:1px solid #ccc;border-radius:6px;background:#fff;cursor:pointer;" onclick="toggleAllChecks(false)">☐ Desmarcar todos</button>';
+        html += '<button style="font-size:11px;padding:4px 10px;border:1px solid #ccc;border-radius:6px;background:#fff;color:#333;cursor:pointer;" onclick="toggleAllChecks(true)">☑ Marcar todos</button>';
+        html += '<button style="font-size:11px;padding:4px 10px;border:1px solid #ccc;border-radius:6px;background:#fff;color:#333;cursor:pointer;" onclick="toggleAllChecks(false)">☐ Desmarcar todos</button>';
         html += '</div>';
         html += '<div style="text-align:center;margin-top:8px;">';
         html += '<button id="improveBtn" class="improve-btn" onclick="improveSelectedCV()">🔄 Mejorar puntos seleccionados (' + (MAX_IMPROVEMENTS - improvementCount) + ' intentos)</button>';
