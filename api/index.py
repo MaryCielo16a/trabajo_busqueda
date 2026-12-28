@@ -1575,35 +1575,33 @@ Rules:
 Recibes:
 1. El CV actual del candidato en texto plano
 2. El resumen de la oferta laboral a la que postula
-3. El feedback de una revision previa con problemas identificados
+3. PROBLEMAS ESPECIFICOS identificados en una revision previa que DEBES resolver
 
-Tu trabajo es MEJORAR el CV aplicando las sugerencias. Puedes:
-- Reescribir descripciones de roles/logros para incluir keywords relevantes del puesto
-- Mejorar el titulo profesional para que coincida mejor con la oferta
-- Reescribir el perfil profesional en 2 lineas con estructura: [Rol/Especialidad] + [Stack tecnico/Herramientas] + [Valor que aporta]. NUNCA tercera persona. Usar sustantivos de accion, no frases como "Busco aplicar" ni "Soy una practicante".
-- Cuantificar logros cuando el contexto lo permita
-- Usar verbos de accion y lenguaje profesional orientado a resultados
-
-NO puedes:
-- Inventar experiencia, empresas o logros que no existen en el CV original
-- Agregar certificaciones o habilidades no mencionadas
-- Cambiar fechas, empresas o datos facticos
-- Exagerar o mentir sobre la experiencia
+Tu trabajo es CORREGIR CADA PROBLEMA del feedback. Para cada punto en ALINEAMIENTO, ESTRUCTURA y MEJORAS, debes aplicar una correccion concreta en el CV.
 
 Responde SOLO con un JSON (sin markdown ni explicaciones):
 {
-  "titulo_sugerido": "<titulo profesional mejorado>",
-  "perfil_profesional": "<resumen profesional mejorado de 2-3 lineas, adaptado al puesto>",
+  "titulo_sugerido": "<titulo profesional que coincida EXACTAMENTE con el nombre del puesto de la oferta>",
+  "perfil_profesional": "<2 oraciones cortas: [Rol] con experiencia en [tecnologias del puesto]. [Valor concreto]. NUNCA tercera persona>",
   "roles_mejorados": {
-    "<titulo EXACTO de la experiencia tal como aparece en el CV>": ["logro mejorado 1", "logro mejorado 2", ...]
-  }
+    "<titulo EXACTO de la experiencia>": ["logro reescrito con keywords del puesto 1", "logro 2", ...]
+  },
+  "skills_agregar": ["<habilidad del CV que falta y es relevante para el puesto>"],
+  "problemas_resueltos": ["<descripcion breve de cada problema del feedback que fue resuelto>"]
 }
 
-Reglas para roles_mejorados:
-- Usa los TITULOS EXACTOS del CV original como claves del objeto
-- Solo incluye experiencias cuyos roles realmente necesitan mejora
-- Cada logro debe ser conciso (1 linea) y usar verbos de accion
-- Incorpora keywords de la oferta laboral de forma natural"""
+REGLAS CRITICAS:
+1. Lee CADA punto del feedback y aplica una mejora especifica para resolverlo
+2. Si el feedback dice que falta alineamiento de titulo: cambia titulo_sugerido para que coincida con el puesto
+3. Si dice que faltan keywords: reescribe los roles para incluir las tecnologias/herramientas que pide el puesto
+4. Si dice que falta cuantificacion: agrega numeros y metricas a los logros (basandote en los datos existentes)
+5. Si dice que falta perfil profesional: escribe uno adaptado al puesto
+6. Si dice que faltan habilidades relevantes: lista las que el candidato tiene pero no aparecen en el CV
+7. Usa los TITULOS EXACTOS del CV como claves de roles_mejorados
+8. NO inventes experiencia, empresas o logros falsos
+9. NO cambies fechas ni datos facticos
+10. Cada logro debe usar verbos de accion y ser conciso (1 linea)
+11. problemas_resueltos debe listar QUE hiciste para resolver cada punto del feedback"""
 
                 user_prompt = f"""CV ACTUAL:
 {cv_text}
@@ -1611,10 +1609,10 @@ Reglas para roles_mejorados:
 OFERTA LABORAL:
 {job_summary}
 
-FEEDBACK DE REVISION PREVIA (score: {review_feedback.get('score', 'N/A')}/10):
+PROBLEMAS A RESOLVER (score actual: {review_feedback.get('score', 'N/A')}/10):
 {feedback_text}
 
-Mejora el CV aplicando las sugerencias. Responde SOLO con el JSON:"""
+INSTRUCCION: Resuelve CADA problema listado arriba. Por cada punto del feedback, aplica un cambio concreto en el CV. Responde SOLO con el JSON:"""
 
                 resp = requests.post(
                     "https://api.groq.com/openai/v1/chat/completions",
@@ -1628,10 +1626,10 @@ Mejora el CV aplicando las sugerencias. Responde SOLO con el JSON:"""
                             {"role": "system", "content": system_prompt},
                             {"role": "user", "content": user_prompt}
                         ],
-                        "temperature": 0.4,
-                        "max_tokens": 2000
+                        "temperature": 0.3,
+                        "max_tokens": 3000
                     },
-                    timeout=20
+                    timeout=25
                 )
 
                 if resp.status_code == 200:

@@ -5902,10 +5902,12 @@ function renderFallback() {
 }
 
 function improveCV() {
+    if (editMode) toggleEditMode();
+    updateCondensedCVFromDOM();
     var btn = document.getElementById('improveBtn');
     if (!btn) return;
     btn.disabled = true;
-    btn.innerHTML = '<div class="review-spinner" style="display:inline-block;margin-right:8px;"></div> Mejorando CV...';
+    btn.innerHTML = '<div class="review-spinner" style="display:inline-block;margin-right:8px;"></div> Mejorando CV según el feedback...';
     fetch('/api/improve-cv', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
@@ -5977,6 +5979,28 @@ function applyImprovements(imp) {
                 }
             }
         }
+    }
+    if (imp.skills_agregar && imp.skills_agregar.length) {
+        var skillsGrid = document.querySelector('.cv-skills-grid');
+        if (skillsGrid) {
+            imp.skills_agregar.forEach(function(sk) {
+                if (!skillsGrid.innerHTML.toLowerCase().includes(sk.toLowerCase().split(':')[0].trim())) {
+                    var div = document.createElement('div');
+                    div.className = 'cv-skill-item cv-improved';
+                    var parts = sk.split(':');
+                    div.innerHTML = '<b>' + parts[0].trim() + ':</b> ' + (parts[1] ? parts[1].trim() : 'Intermedio');
+                    skillsGrid.appendChild(div);
+                }
+            });
+        }
+    }
+    if (imp.problemas_resueltos && imp.problemas_resueltos.length) {
+        var notice = document.createElement('div');
+        notice.style.cssText = 'margin:12px 0;padding:10px 14px;background:#e8f5e9;border-left:4px solid #4caf50;border-radius:4px;font-size:12px;';
+        notice.innerHTML = '<b style="color:#2e7d32;">✅ Mejoras aplicadas:</b><ul style="margin:4px 0 0 16px;color:#333;">' +
+            imp.problemas_resueltos.map(function(p) { return '<li>' + p + '</li>'; }).join('') + '</ul>';
+        var reviewContent = document.getElementById('reviewContent');
+        if (reviewContent) reviewContent.prepend(notice);
     }
     rebuildCondensedCV();
 }
