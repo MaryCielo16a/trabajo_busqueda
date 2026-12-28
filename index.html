@@ -5796,12 +5796,18 @@ function renderReview(review) {
     html += '<div><div style="font-weight:bold;">' + levelLabel + '</div>';
     html += '<div style="font-size:12px;color:#666;">Clic para ' + (reviewExpanded ? 'ocultar' : 'ver') + ' detalles</div></div></div>';
     html += '<div id="reviewDetails" style="display:' + (reviewExpanded ? 'block' : 'none') + ';">';
+    var checkIdx = 0;
     for (var i = 0; i < categories.length; i++) {
         var cat = categories[i];
         var items = review[cat.key];
         if (items && items.length > 0) {
-            html += '<div class="review-category"><h4>' + cat.icon + ' ' + cat.label + '</h4><ul>';
-            for (var j = 0; j < items.length; j++) { html += '<li>' + items[j] + '</li>'; }
+            html += '<div class="review-category"><h4>' + cat.icon + ' ' + cat.label + '</h4><ul style="list-style:none;padding-left:0;">';
+            for (var j = 0; j < items.length; j++) {
+                html += '<li style="display:flex;align-items:flex-start;gap:6px;margin-bottom:4px;">';
+                html += '<input type="checkbox" class="improve-check" data-cat="' + cat.key + '" data-idx="' + j + '" id="chk_' + checkIdx + '" checked style="margin-top:3px;cursor:pointer;accent-color:#5b2eab;">';
+                html += '<label for="chk_' + checkIdx + '" style="cursor:pointer;flex:1;">' + items[j] + '</label></li>';
+                checkIdx++;
+            }
             html += '</ul></div>';
         }
     }
@@ -5810,12 +5816,21 @@ function renderReview(review) {
         for (var k = 0; k < review.experiencia_excluir.length; k++) { html += '<li>' + review.experiencia_excluir[k] + '</li>'; }
         html += '</ul></div>';
     }
+    html += '<div style="margin-top:10px;padding:10px;background:#f8f4ff;border-radius:8px;">';
+    html += '<label style="font-size:12px;font-weight:600;color:#5b2eab;display:block;margin-bottom:4px;">📝 Instrucciones adicionales (opcional):</label>';
+    html += '<textarea id="customImproveText" rows="2" placeholder="Ej: Enfatizar experiencia en Power BI, agregar más métricas..." style="width:100%;box-sizing:border-box;border:1px solid #d0c4e8;border-radius:6px;padding:8px;font-size:12px;resize:vertical;font-family:inherit;"></textarea>';
     html += '</div>';
-    if (review.score < 7 && improvementCount < MAX_IMPROVEMENTS) {
-        html += '<div style="text-align:center;margin-top:12px;">';
-        html += '<button id="improveBtn" class="improve-btn" onclick="improveCV()">🔄 Mejorar CV automaticamente (' + (MAX_IMPROVEMENTS - improvementCount) + ' intentos restantes)</button>';
+    html += '</div>';
+    if (improvementCount < MAX_IMPROVEMENTS) {
+        html += '<div style="text-align:center;margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">';
+        html += '<button style="font-size:11px;padding:4px 10px;border:1px solid #ccc;border-radius:6px;background:#fff;cursor:pointer;" onclick="toggleAllChecks(true)">☑ Marcar todos</button>';
+        html += '<button style="font-size:11px;padding:4px 10px;border:1px solid #ccc;border-radius:6px;background:#fff;cursor:pointer;" onclick="toggleAllChecks(false)">☐ Desmarcar todos</button>';
         html += '</div>';
-    } else if (review.score >= 7) {
+        html += '<div style="text-align:center;margin-top:8px;">';
+        html += '<button id="improveBtn" class="improve-btn" onclick="improveSelectedCV()">🔄 Mejorar puntos seleccionados (' + (MAX_IMPROVEMENTS - improvementCount) + ' intentos)</button>';
+        html += '</div>';
+    }
+    if (review.score >= 7) {
         html += '<div class="cv-ready">✅ CV optimizado - Listo para enviar</div>';
     }
     content.innerHTML = html;
@@ -5901,20 +5916,46 @@ function renderFallback() {
         '</ul></div>';
 }
 
-function improveCV() {
+function toggleAllChecks(state) {
+    var checks = document.querySelectorAll('.improve-check');
+    for (var i = 0; i < checks.length; i++) { checks[i].checked = state; }
+}
+
+function improveSelectedCV() {
+    var checks = document.querySelectorAll('.improve-check');
+    var selectedFeedback = { alineamiento: [], estructura: [], mejoras: [], score: aiReviewData.score };
+    var anySelected = false;
+    for (var i = 0; i < checks.length; i++) {
+        if (checks[i].checked) {
+            var cat = checks[i].getAttribute('data-cat');
+            var idx = parseInt(checks[i].getAttribute('data-idx'));
+            if (aiReviewData[cat] && aiReviewData[cat][idx]) {
+                selectedFeedback[cat].push(aiReviewData[cat][idx]);
+                anySelected = true;
+            }
+        }
+    }
+    var customText = (document.getElementById('customImproveText') || {}).value || '';
+    if (!anySelected && !customText.trim()) {
+        alert('Selecciona al menos un punto a mejorar o escribe instrucciones adicionales.');
+        return;
+    }
+    if (customText.trim()) {
+        selectedFeedback.instrucciones_adicionales = customText.trim();
+    }
     if (editMode) toggleEditMode();
     updateCondensedCVFromDOM();
     var btn = document.getElementById('improveBtn');
     if (!btn) return;
     btn.disabled = true;
-    btn.innerHTML = '<div class="review-spinner" style="display:inline-block;margin-right:8px;"></div> Mejorando CV según el feedback...';
+    btn.innerHTML = '<div class="review-spinner" style="display:inline-block;margin-right:8px;"></div> Mejorando puntos seleccionados...';
     fetch('/api/improve-cv', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
             cv_text: condensedCV,
             job_summary: condensedJob,
-            review_feedback: aiReviewData
+            review_feedback: selectedFeedback
         })
     }).then(function(r) { return r.json(); })
     .then(function(data) {
@@ -5924,12 +5965,12 @@ function improveCV() {
             reReviewCV();
         } else {
             btn.disabled = false;
-            btn.innerHTML = '🔄 Mejorar CV automaticamente (' + (MAX_IMPROVEMENTS - improvementCount) + ' intentos restantes)';
+            btn.innerHTML = '🔄 Mejorar puntos seleccionados (' + (MAX_IMPROVEMENTS - improvementCount) + ' intentos)';
             alert('Error: ' + (data.error || 'No se pudo mejorar el CV'));
         }
     }).catch(function(err) {
         btn.disabled = false;
-        btn.innerHTML = '🔄 Mejorar CV automaticamente (' + (MAX_IMPROVEMENTS - improvementCount) + ' intentos restantes)';
+        btn.innerHTML = '🔄 Mejorar puntos seleccionados (' + (MAX_IMPROVEMENTS - improvementCount) + ' intentos)';
         alert('Error de conexion al mejorar CV');
     });
 }

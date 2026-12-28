@@ -1569,6 +1569,9 @@ Rules:
                     items = review_feedback.get(key, [])
                     if items:
                         feedback_text += f"\n{key.upper()}:\n" + "\n".join(f"- {i}" for i in items)
+                custom_instructions = review_feedback.get("instrucciones_adicionales", "")
+                if custom_instructions:
+                    feedback_text += f"\n\nINSTRUCCIONES ADICIONALES DEL USUARIO:\n{custom_instructions[:500]}"
 
                 system_prompt = """Eres un experto en redaccion de CVs para el mercado latinoamericano de tecnologia con 15 anos de experiencia.
 
