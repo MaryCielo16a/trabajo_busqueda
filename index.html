@@ -5730,6 +5730,37 @@ var editMode = false;
 
 if (aiReviewData) { renderReview(aiReviewData); }
 
+function cleanupEmptyElements() {
+    document.querySelectorAll('.cv-roles li').forEach(function(li) {
+        if (!li.textContent.trim()) li.remove();
+    });
+    document.querySelectorAll('.cv-roles').forEach(function(ul) {
+        if (!ul.children.length) ul.remove();
+    });
+    document.querySelectorAll('.cv-skill-item').forEach(function(el) {
+        if (!el.textContent.trim()) el.remove();
+    });
+    document.querySelectorAll('.cv-entry').forEach(function(entry) {
+        var title = entry.querySelector('.cv-entry-title');
+        var roles = entry.querySelector('.cv-roles');
+        if ((!title || !title.textContent.trim()) && (!roles || !roles.children.length)) {
+            entry.remove();
+        }
+    });
+    document.querySelectorAll('.cv-section').forEach(function(sec) {
+        var entries = sec.querySelectorAll('.cv-entry');
+        var skills = sec.querySelectorAll('.cv-skill-item');
+        var interests = sec.querySelector('.cv-interests');
+        var sectionTitle = sec.querySelector('.cv-section-title');
+        if (!entries.length && !skills.length && (!interests || !interests.textContent.trim())) {
+            sec.remove();
+        }
+    });
+    document.querySelectorAll('.cv-skills-grid').forEach(function(grid) {
+        if (!grid.children.length) grid.remove();
+    });
+}
+
 function toggleEditMode() {
     editMode = !editMode;
     var btn = document.getElementById('editBtn');
@@ -5747,6 +5778,7 @@ function toggleEditMode() {
         btn.style.background = '';
         notice.style.display = 'none';
         editables.forEach(function(el) { el.removeAttribute('contenteditable'); });
+        cleanupEmptyElements();
         updateCondensedCVFromDOM();
     }
 }
