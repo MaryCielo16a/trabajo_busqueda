@@ -2152,6 +2152,13 @@
             <p class="filter-info">Click en un filtro para activar/desactivar. La X lo elimina. Estos filtros se usan en la busqueda automatica diaria.</p>
         </div>
 
+        <!-- Mis CVs guardados -->
+        <div class="external-cv-section" style="margin-bottom:20px;background:linear-gradient(135deg,#f3e8ff 0%,#faf5ff 100%);border-color:#d8b4fe;">
+            <h2 style="color:#6b21a8;">📄 Mis CVs guardados</h2>
+            <p style="color:#555;">CVs que has generado y guardado. Puedes reutilizarlos y adaptarlos a nuevas ofertas.</p>
+            <div id="savedCVsList" style="max-height:400px;overflow-y:auto;"></div>
+        </div>
+
         <!-- Historial de Postulaciones -->
         <div class="external-cv-section" style="margin-bottom:20px;">
             <h2>📋 Historial de Postulaciones</h2>
@@ -2809,6 +2816,97 @@
             btn.style.background = isMarked ? '#78909c' : '#4caf50';
         }
 
+        function renderSavedCVs() {
+            const container = document.getElementById('savedCVsList');
+            if (!container) return;
+            let saved = [];
+            try { saved = JSON.parse(localStorage.getItem('saved_cvs') || '[]'); } catch(e) {}
+            if (saved.length === 0) {
+                container.innerHTML = '<p style="color:#888;text-align:center;padding:20px;">No tienes CVs guardados. Genera un CV y haz clic en "Guardar CV" para guardarlo aquí.</p>';
+                return;
+            }
+            container.innerHTML = saved.map((cv, i) => `
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid #e8d5f5;gap:8px;background:${i%2===0?'rgba(255,255,255,0.5)':'transparent'};">
+                    <div style="flex:1;min-width:0;">
+                        <div style="font-weight:bold;color:#1a1a2e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(cv.name)}</div>
+                        <div style="font-size:12px;color:#666;">${escapeHtml(cv.jobTitle || '')} • ${escapeHtml(cv.jobCompany || '')} • ${cv.date || ''}
+                        ${cv.score ? '<span style="display:inline-block;background:#e8f5e9;color:#2e7d32;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:bold;margin-left:4px;">⭐ ' + cv.score + '/10</span>' : ''}</div>
+                    </div>
+                    <div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
+                        <button onclick="viewSavedCV(${i})" style="font-size:11px;padding:5px 10px;background:linear-gradient(135deg,#667eea,#764ba2);color:white;border:none;border-radius:8px;cursor:pointer;">👁️ Ver</button>
+                        <button onclick="adaptSavedCV(${i})" style="font-size:11px;padding:5px 10px;background:linear-gradient(135deg,#43a047,#66bb6a);color:white;border:none;border-radius:8px;cursor:pointer;">🔄 Adaptar</button>
+                        <button onclick="deleteSavedCV(${i})" style="font-size:11px;padding:5px 10px;background:#ef5350;color:white;border:none;border-radius:8px;cursor:pointer;">✕</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function viewSavedCV(index) {
+            let saved = [];
+            try { saved = JSON.parse(localStorage.getItem('saved_cvs') || '[]'); } catch(e) {}
+            const cv = saved[index];
+            if (!cv) return;
+            const w = window.open('', '_blank');
+            w.document.write('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>CV - ' + escapeHtml(cv.name) + '</title>' +
+            '<style>@import url("https://fonts.googleapis.com/css2?family=Calibri:wght@400;700&display=swap");' +
+            '*{margin:0;padding:0;box-sizing:border-box;}' +
+            'body{font-family:Calibri,"Segoe UI",Arial,sans-serif;font-size:10.5pt;color:#333;max-width:210mm;margin:0 auto;padding:12mm 15mm;line-height:1.35;}' +
+            '.cv-name{font-size:20pt;font-weight:bold;color:#1a1a2e;text-align:center;margin-bottom:2px;}' +
+            '.cv-title{font-size:11pt;color:#4a4a6a;text-align:center;margin-bottom:4px;}' +
+            '.cv-contact{text-align:center;font-size:9pt;color:#555;margin-bottom:10px;}' +
+            '.cv-section{margin-bottom:10px;}' +
+            '.cv-section-title{font-size:10.5pt;font-weight:bold;color:#1a1a2e;border-bottom:1.5px solid #1a1a2e;padding-bottom:2px;margin-bottom:5px;text-transform:uppercase;letter-spacing:0.5px;}' +
+            '.cv-entry{margin-bottom:6px;}' +
+            '.cv-entry-header{display:flex;justify-content:space-between;align-items:baseline;}' +
+            '.cv-entry-title{font-weight:bold;font-size:10pt;}' +
+            '.cv-entry-date{color:#555;font-size:9pt;text-align:right;white-space:nowrap;}' +
+            '.cv-entry-company{font-size:9pt;color:#555;margin-bottom:1px;}' +
+            '.cv-roles{list-style:disc;margin-left:18px;margin-top:2px;}' +
+            '.cv-roles li{font-size:9.5pt;margin-bottom:1px;color:#333;line-height:1.3;}' +
+            '.cv-skills-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px 16px;}' +
+            '.cv-skill-item{font-size:9.5pt;}' +
+            '.cv-skill-item b{color:#1a1a2e;}' +
+            '.cv-interests{font-size:9.5pt;color:#444;}' +
+            '.cv-summary{font-size:9.5pt;color:#444;text-align:center;margin-bottom:8px;line-height:1.4;padding:0 10px;}' +
+            '.no-print{text-align:center;margin-bottom:20px;padding:12px;background:#f0f2ff;border-radius:8px;}' +
+            '.no-print button{padding:10px 24px;background:#667eea;color:white;border:none;border-radius:6px;font-size:14px;font-weight:bold;cursor:pointer;margin:0 6px;}' +
+            '.no-print button:hover{background:#5568d3;}' +
+            '@media print{.no-print{display:none;}body{padding:10mm 12mm;font-size:10pt;line-height:1.3;}}</style>' +
+            '</head><body>' +
+            '<div class="no-print"><button onclick="window.print()">🖨️ Imprimir / Guardar PDF</button><p>CV guardado: <b>' + escapeHtml(cv.name) + '</b></p></div>' +
+            cv.cvHtml +
+            '</body></html>');
+            w.document.close();
+        }
+
+        function deleteSavedCV(index) {
+            if (!confirm('¿Eliminar este CV guardado?')) return;
+            let saved = [];
+            try { saved = JSON.parse(localStorage.getItem('saved_cvs') || '[]'); } catch(e) {}
+            saved.splice(index, 1);
+            localStorage.setItem('saved_cvs', JSON.stringify(saved));
+            renderSavedCVs();
+        }
+
+        function adaptSavedCV(index) {
+            let saved = [];
+            try { saved = JSON.parse(localStorage.getItem('saved_cvs') || '[]'); } catch(e) {}
+            const cv = saved[index];
+            if (!cv) return;
+            const jobTitle = prompt('¿Para qué puesto quieres adaptar este CV?', '');
+            if (!jobTitle) return;
+            const company = prompt('¿En qué empresa? (opcional)', '');
+            const fakeJob = {
+                id: 'adapt_' + Date.now(),
+                title: jobTitle,
+                company: company || 'Empresa',
+                description: 'Adaptar CV guardado "' + cv.name + '" para puesto de ' + jobTitle,
+                requirements: '',
+                source: 'saved_cv'
+            };
+            generateCVFromJob(fakeJob);
+        }
+
         function renderApplicationHistory() {
             const container = document.getElementById('applicationHistory');
             if (!container) return;
@@ -2958,6 +3056,7 @@
 
         function renderJobs() {
             renderApplicationHistory();
+            renderSavedCVs();
             const remoteOnly = document.getElementById('remoteOnly').checked;
             let jobs = getStoredJobs();
             const hiddenMap = getHiddenJobs();
@@ -5733,6 +5832,7 @@ body { font-family: Calibri, 'Segoe UI', Arial, sans-serif; font-size: 10.5pt; c
         <button onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
         <button id="reviewBtn" onclick="requestReview()">🤖 Revisar CV con IA</button>
         <button id="translateBtn" onclick="translateToEnglish()">🌐 Traducir a Inglés</button>
+        <button id="saveBtn" onclick="saveCurrentCV()" style="background:#43a047;">💾 Guardar CV</button>
     </div>
     <p>CV adaptado para: <b>${escapeHtml(job.title)}</b> en <b>${escapeHtml(job.company || 'Empresa')}</b>
     ${aiReview ? '<span class="review-ai-tag">✨ Optimizado con IA</span>' : ''}</p>
@@ -5819,6 +5919,40 @@ var condensedJob = ${JSON.stringify(condensedJob)};
 var improvementCount = 0;
 var MAX_IMPROVEMENTS = 3;
 var editMode = false;
+var cvJobTitle = ${JSON.stringify(job.title || '')};
+var cvJobCompany = ${JSON.stringify(job.company || '')};
+var cvJobId = ${JSON.stringify(job.id || '')};
+
+function saveCurrentCV() {
+    if (editMode) toggleEditMode();
+    updateCondensedCVFromDOM();
+    var name = prompt('Nombre para este CV:', cvJobTitle + ' - ' + cvJobCompany);
+    if (!name) return;
+    var cvHtml = '';
+    document.querySelectorAll('.cv-name, .cv-title, .cv-contact, .cv-summary, .cv-section').forEach(function(el) {
+        cvHtml += el.outerHTML;
+    });
+    var saved = [];
+    try { saved = JSON.parse(localStorage.getItem('saved_cvs') || '[]'); } catch(e) {}
+    saved.unshift({
+        id: 'cv_' + Date.now(),
+        name: name,
+        jobTitle: cvJobTitle,
+        jobCompany: cvJobCompany,
+        date: new Date().toLocaleDateString('es-PE'),
+        condensedCV: condensedCV,
+        cvHtml: cvHtml,
+        score: aiReviewData ? aiReviewData.score : null
+    });
+    if (saved.length > 20) saved = saved.slice(0, 20);
+    try {
+        localStorage.setItem('saved_cvs', JSON.stringify(saved));
+        var btn = document.getElementById('saveBtn');
+        btn.textContent = '✅ CV Guardado';
+        btn.disabled = true;
+        setTimeout(function() { btn.textContent = '💾 Guardar CV'; btn.disabled = false; }, 2000);
+    } catch(e) { alert('Error al guardar: ' + e.message); }
+}
 
 if (aiReviewData) { renderReview(aiReviewData); }
 
