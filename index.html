@@ -5517,6 +5517,26 @@ body{font-family:Calibri,'Segoe UI',Arial,sans-serif;display:flex;align-items:ce
                         sortedExtra = sortedExtra.slice(0, 3);
                         sortedExtra.forEach(e => { if (e.roles && e.roles.length > 3) e.roles = e.roles.slice(0, 3); });
                     }
+                    if (aiReview.roles_mejorados) {
+                        for (const exp of sortedExp) {
+                            for (const key in aiReview.roles_mejorados) {
+                                if (exp.title.toLowerCase().indexOf(key.toLowerCase()) !== -1 ||
+                                    key.toLowerCase().indexOf(exp.title.toLowerCase()) !== -1) {
+                                    exp.roles = aiReview.roles_mejorados[key];
+                                    break;
+                                }
+                            }
+                        }
+                        for (const ext of sortedExtra) {
+                            for (const key in aiReview.roles_mejorados) {
+                                if (ext.title.toLowerCase().indexOf(key.toLowerCase()) !== -1 ||
+                                    key.toLowerCase().indexOf(ext.title.toLowerCase()) !== -1) {
+                                    ext.roles = aiReview.roles_mejorados[key];
+                                    break;
+                                }
+                            }
+                        }
+                    }
                     if (aiReview.certs_incluir && aiReview.certs_incluir.length) {
                         sortedCerts = filterByAIReview(sortedCerts, aiReview.certs_incluir, 'name');
                     }
@@ -5598,6 +5618,9 @@ body { font-family: Calibri, 'Segoe UI', Arial, sans-serif; font-size: 10.5pt; c
 .improve-btn:hover { background: #f57c00; }
 .improve-btn:disabled { background: #ccc; cursor: not-allowed; }
 .cv-ready { text-align: center; margin-top: 12px; padding: 10px; background: #e8f5e9; border-radius: 6px; font-size: 14px; color: #2e7d32; font-weight: bold; }
+.cv-editable [contenteditable="true"] { outline: 1px dashed #667eea; outline-offset: 2px; border-radius: 2px; min-height: 1em; cursor: text; }
+.cv-editable [contenteditable="true"]:focus { outline: 2px solid #667eea; background: #f8f9ff; }
+.cv-editable [contenteditable="true"]:hover { background: #f0f2ff; }
 @media print {
     body { padding: 10mm 12mm; font-size: 10pt; line-height: 1.3; }
     .no-print { display: none; }
@@ -5613,11 +5636,17 @@ body { font-family: Calibri, 'Segoe UI', Arial, sans-serif; font-size: 10.5pt; c
 </head>
 <body>
 <div class="no-print">
-    <button onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
-    ${aiReview ? '' : '<button id="reviewBtn" onclick="requestReview()">🤖 Revisar CV con IA</button>'}
-    <button id="translateBtn" onclick="translateToEnglish()">🌐 Traducir a Inglés</button>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+        <button id="editBtn" onclick="toggleEditMode()">✏️ Editar CV</button>
+        <button onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
+        <button id="reviewBtn" onclick="requestReview()">🤖 Revisar CV con IA</button>
+        <button id="translateBtn" onclick="translateToEnglish()">🌐 Traducir a Inglés</button>
+    </div>
     <p>CV adaptado para: <b>${escapeHtml(job.title)}</b> en <b>${escapeHtml(job.company || 'Empresa')}</b>
     ${aiReview ? '<span class="review-ai-tag">✨ Optimizado con IA</span>' : ''}</p>
+    <div id="editNotice" style="display:none;padding:8px 14px;background:#fff3e0;border-left:4px solid #ff9800;border-radius:4px;margin:8px 0;font-size:13px;color:#e65100;">
+        📝 <b>Modo edición activo</b> — Haz clic en cualquier texto del CV para editarlo. Al terminar, puedes revisar con IA o guardar como PDF.
+    </div>
     <div id="reviewPanel" style="${aiReview ? '' : 'display:none;'}">
         <div id="reviewLoading" style="display:none;"><div class="review-spinner"></div> Analizando tu CV como lo haría un reclutador...</div>
         <div id="reviewContent"></div>
@@ -5697,8 +5726,60 @@ var condensedCV = ${JSON.stringify(condensedCV)};
 var condensedJob = ${JSON.stringify(condensedJob)};
 var improvementCount = 0;
 var MAX_IMPROVEMENTS = 3;
+var editMode = false;
 
 if (aiReviewData) { renderReview(aiReviewData); }
+
+function toggleEditMode() {
+    editMode = !editMode;
+    var btn = document.getElementById('editBtn');
+    var notice = document.getElementById('editNotice');
+    var editables = document.querySelectorAll('.cv-name, .cv-title, .cv-contact, .cv-summary, .cv-entry-title, .cv-entry-date, .cv-entry-detail, .cv-entry-company, .cv-roles li, .cv-skill-item, .cv-interests, .cv-section-title');
+    if (editMode) {
+        document.body.classList.add('cv-editable');
+        btn.textContent = '✅ Terminar edición';
+        btn.style.background = '#4caf50';
+        notice.style.display = 'block';
+        editables.forEach(function(el) { el.setAttribute('contenteditable', 'true'); });
+    } else {
+        document.body.classList.remove('cv-editable');
+        btn.textContent = '✏️ Editar CV';
+        btn.style.background = '';
+        notice.style.display = 'none';
+        editables.forEach(function(el) { el.removeAttribute('contenteditable'); });
+        updateCondensedCVFromDOM();
+    }
+}
+
+function updateCondensedCVFromDOM() {
+    var parts = [];
+    var name = document.querySelector('.cv-name');
+    var title = document.querySelector('.cv-title');
+    var summary = document.querySelector('.cv-summary');
+    if (name) parts.push('Nombre: ' + name.textContent.trim());
+    if (title) parts.push('Titulo: ' + title.textContent.trim());
+    if (summary) parts.push('Perfil: ' + summary.textContent.trim());
+    var sections = document.querySelectorAll('.cv-section');
+    sections.forEach(function(sec) {
+        var secTitle = sec.querySelector('.cv-section-title');
+        if (secTitle) parts.push('\\n' + secTitle.textContent.trim());
+        var entries = sec.querySelectorAll('.cv-entry');
+        entries.forEach(function(entry) {
+            var t = entry.querySelector('.cv-entry-title');
+            var d = entry.querySelector('.cv-entry-date');
+            var c = entry.querySelector('.cv-entry-company');
+            if (t) parts.push('- ' + t.textContent.trim() + (d ? ' (' + d.textContent.trim() + ')' : ''));
+            if (c) parts.push('  ' + c.textContent.trim());
+            var roles = entry.querySelectorAll('.cv-roles li');
+            roles.forEach(function(r) { parts.push('  * ' + r.textContent.trim()); });
+        });
+        var skillItems = sec.querySelectorAll('.cv-skill-item');
+        skillItems.forEach(function(s) { parts.push('- ' + s.textContent.trim()); });
+        var interests = sec.querySelector('.cv-interests');
+        if (interests) parts.push(interests.textContent.trim());
+    });
+    condensedCV = parts.join('\\n');
+}
 
 function renderReview(review) {
     var content = document.getElementById('reviewContent');
@@ -5783,6 +5864,8 @@ function translateToEnglish() {
 }
 
 function requestReview() {
+    if (editMode) toggleEditMode();
+    updateCondensedCVFromDOM();
     var btn = document.getElementById('reviewBtn');
     var panel = document.getElementById('reviewPanel');
     var loading = document.getElementById('reviewLoading');

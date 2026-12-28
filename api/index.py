@@ -1320,6 +1320,9 @@ Devuelve SOLO un JSON con esta estructura exacta:
   "certs_excluir": ["<nombre exacto de cada certificacion NO relevante>"],
   "skills_incluir": ["<nombre exacto de cada habilidad relevante>"],
   "skills_excluir": ["<nombre exacto de cada habilidad NO relevante>"],
+  "roles_mejorados": {
+    "<titulo EXACTO de la experiencia tal como aparece en el CV>": ["logro adaptado 1", "logro adaptado 2", ...]
+  },
   "alineamiento": ["<observacion sobre alineacion titulo-habilidades-puesto>"],
   "estructura": ["<problema de formato o seccion faltante>"],
   "mejoras": ["<accion concreta y especifica para mejorar>"]
@@ -1333,6 +1336,7 @@ Reglas:
 - El perfil_profesional debe ser EXACTAMENTE 2 oraciones cortas (maximo 25 palabras cada una). NO repetir el titulo del puesto en el perfil. Estructura: "Oracion 1: [Rol generico] con experiencia en [2-3 tecnologias que PIDE el puesto]. Oracion 2: [Valor concreto que aportas]." Ejemplo para Full Stack: "Desarrolladora Full Stack con experiencia en Python, JavaScript y APIs REST. Enfocada en automatizacion de procesos y desarrollo de soluciones escalables." Ejemplo para Data: "Analista de datos con dominio de Power BI, SQL y Python. Especializada en dashboards y optimizacion de KPIs comerciales." REGLAS: NO copiar el titulo del puesto como primera oracion. NO usar "+" ni formatos raros. Para Full Stack menciona lenguajes/frameworks (Python, JavaScript, React, APIs), NO herramientas de BI/CRM. NUNCA usar tercera persona. NO usar "Busco aplicar" ni "Soy una practicante"
 - El titulo_sugerido debe ser EXACTAMENTE el nombre del puesto de la oferta laboral (sin la ubicacion ni "remoto"). Ejemplo: si la oferta es "Desarrollador Junior Full Stack - APIs, Automatizacion e IA - Remote - Lima" el titulo debe ser "Desarrollador Junior Full Stack - APIs, Automatizacion e IA"
 - Para experiencia_incluir: incluye actividades extracurriculares que tengan relacion con el puesto (ej: desarrollo backend para puesto fullstack). Excluye las claramente irrelevantes (ej: blockchain para puesto de automatizacion)
+- Para roles_mejorados: REESCRIBE los logros/roles de CADA experiencia incluida para que destaquen keywords y habilidades que pide el puesto. Usa verbos de accion, cuantifica cuando sea posible. NO inventes logros falsos, pero reformula los existentes para alinearlos con la oferta. Usa los TITULOS EXACTOS del CV como claves
 - Maximo 3 items en alineamiento, estructura y mejoras
 - Responde SOLO con el JSON, sin markdown ni explicaciones"""
 
@@ -1359,9 +1363,9 @@ Oferta laboral:
                             {"role": "user", "content": user_prompt}
                         ],
                         "temperature": 0.3,
-                        "max_tokens": 2000
+                        "max_tokens": 3000
                     },
-                    timeout=20
+                    timeout=25
                 )
 
                 if resp.status_code == 200:
